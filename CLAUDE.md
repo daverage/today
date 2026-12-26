@@ -55,7 +55,7 @@ Settings are saved as `<select>` **indexes** (`format`, `size`, `theme`, `past`,
 
 **Layout.** Sideways, `#side` (clock, weather, contact) is on the left and `#plans` on the right. Upright, `#side` is `display:contents` and everything stacks. All sizes come from the variables at the top of `style.css`, set once per orientation; do not add fixed or one-off viewport sizes. Three or more all-day events share a `.group` row, or take turns in `.turns` when that would overflow, because nobody can scroll to a hidden one.
 
-**Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New front-end files must be added to `files`.
+**Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New app front-end files must be added to `files`. The public OAuth branding homepage `about.html` is intentionally not cached or part of the app shell; it has no scripts. The privacy page is network-first with an offline cached fallback.
 
 **Check-ins (email if a display stops).** The server must store nothing about users, so there are no server-side alerts. `app.js` `checkIn()` calls a user-supplied Healthchecks.io link (`today.checkin.2` in localStorage) at most every five minutes, bound to the current display session after a successful sync and a fresh clock tick; Healthchecks.io emails when the calls stop. The link must never be sent to `api.php`. Its host is allowed in the CSP `connect-src` in `index.html`.
 
@@ -66,3 +66,4 @@ Settings are saved as `<select>` **indexes** (`format`, `size`, `theme`, `past`,
 - The live domain is hard-coded in `HOME` (`api.php`), the metadata in `index.html`, and `privacy.html`.
 - Insert calendar text with `textContent` (the `text()` helper), never as HTML. The CSP allows only same-origin scripts, so no inline scripts or CDNs.
 - Interface text is plain British English; dates use `en-GB`.
+

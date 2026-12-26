@@ -67,7 +67,7 @@ The link belongs to this browser and calendar session. Switching accounts or cal
 - A check-in link, if added, is saved only in that browser, which contacts Healthchecks.io directly.
 - Signing out removes the saved copy from that device. To revoke access everywhere, remove Today in your [Google Account connections](https://myaccount.google.com/connections).
 
-The full policy and terms of use are in [privacy.html](today.marczewski.me.uk/privacy.html).
+The public [About page](https://today.marczewski.me.uk/about.html) explains the app and Google Calendar permissions without requiring sign-in. The full policy and terms of use are in [privacy.html](today.marczewski.me.uk/privacy.html).
 
 ## How it works
 
@@ -82,6 +82,7 @@ today.marczewski.me.uk/   the public web folder
   sw.js                   offline cache
   api.php                 Google sign-in and calendar reading
   callback.php            where Google returns after sign-in
+  about.html              public app information and Google permissions
   privacy.html            privacy policy and terms of use
 today-private/            sits beside the web folder, never inside it
   google-client.json      your Google sign-in details, never committed
@@ -96,7 +97,7 @@ You need PHP 8.1 or later with cURL and Sodium, HTTPS, and a Google Cloud projec
 
 [START-HERE.md](START-HERE.md) has the full steps: registering with Google, uploading, testing and publishing.
 
-To run it on your own domain, change `HOME` at the top of `api.php`, the matching redirect URI in Google Cloud, and the name, domain and details in `privacy.html`.
+To run it on your own domain, change `HOME` at the top of `api.php`, the matching redirect URI in Google Cloud, and the name, domain and details in `about.html` and `privacy.html`.
 
 Put your `google-client.json` in `today-private/` on the server. **Never commit it.** `.gitignore` blocks it here.
 
@@ -107,3 +108,4 @@ For optional local regression tests, install Python Playwright and Chromium and 
 ## Author
 
 [Andrzej Marczewski](https://github.com/daverage)
+

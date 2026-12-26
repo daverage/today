@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102945">
+<meta name="description" content="Today is a free, accessible clock and daily plan display for one Google Calendar. Learn how it works and why it needs read-only Calendar access.">
+<meta name="author" content="Andrzej Marczewski">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<link rel="canonical" href="https://today.marczewski.me.uk/about.html">
+<link rel="icon" href="180.png">
+<title>About Today | Accessible Google Calendar display</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#102945;font:18px/1.55 system-ui,sans-serif}main,footer{max-width:760px;margin:auto;padding:24px}header{display:flex;align-items:center;gap:16px}h1{font-size:2.4rem;line-height:1.15;margin:0}h2{font-size:1.45rem;line-height:1.25;margin:1.6em 0 .4em}p{margin:.6em 0}ul,ol{padding-left:1.5em}li{margin:.35em 0}a{color:#00665e;text-underline-offset:.18em}a:focus-visible{outline:3px solid #102945;outline-offset:4px}.button{display:inline-block;background:#102945;color:white;font-weight:650;padding:12px 20px;border-radius:8px;text-decoration:none}.links{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:1.2em 0}.panel{background:white;border:1px solid #d7e1e8;border-radius:12px;padding:16px 20px;margin:1.4em 0}.panel h2{margin-top:0}footer{border-top:1px solid #d7e1e8;font-size:16px}footer p{margin:.4em 0}
+</style>
+</head>
+<body>
+<main>
+<header><img src="180.png" width="64" height="64" alt=""><h1>Today</h1></header>
+<p><strong>A clear clock and daily plans from Google Calendar.</strong></p>
+<p>Today is a free web app by Andrzej Marczewski that turns a tablet or spare phone into an easy-to-read display for one Google Calendar. It is designed for people who benefit from a simple daily routine, including people living with dementia, and the family members and carers who help them.</p>
+<div class="links"><a class="button" href="./">Open Today</a><a href="https://today.marczewski.me.uk/privacy.html">Privacy policy and terms</a></div>
+<p>No sign-in is needed to read this page. Connecting Google Calendar is required only to show your own plans in the app.</p>
+<h2>What Today does</h2>
+<ul>
+<li>Shows the time, date, part of the day and appointments in large, readable text, highlighting what is happening now and next.</li>
+<li>Shows tomorrow’s plans when today’s are finished; offers adjustable text, high-contrast colours and night dimming.</li>
+<li>Refreshes plans while the display is open and keeps the last saved plans available if the internet goes down, with a warning when they are out of date.</li>
+<li>Optional contact details, weather from Open-Meteo and email alerts through a separate Healthchecks.io account if the display stops checking in.</li>
+</ul>
+<section class="panel">
+<h2>Why Today needs Google Calendar access</h2>
+<p>When you choose Connect Google Calendar, Google asks for two read-only permissions:</p>
+<ul>
+<li><strong>View your calendar list:</strong> to show calendar names and let you choose one.</li>
+<li><strong>View calendar events:</strong> to read the selected calendar’s event titles, times, locations and notes, and hide cancelled or declined events. Google grants event access to readable calendars, but Today fetches events only from the one you select.</li>
+</ul>
+<p>Today cannot add, edit or delete events. It does not request Gmail, contacts or Google profile access.</p>
+<p>Calendar data passes through the Today server to your browser. There is no user database or server-side calendar copy. An offline copy of your plans and settings stays in the browser; encrypted cookies hold the Google connection. There is no advertising or sale of Google user data.</p>
+<p>See the <a href="https://today.marczewski.me.uk/privacy.html">privacy policy</a> for details about access, storage, optional services and how to delete your data.</p>
+</section>
+<h2>Getting started</h2>
+<ol>
+<li>Open Today on a trusted device. Add it to the Home Screen if you want a full-screen display.</li>
+<li>Connect Google Calendar, grant the two read-only permissions and select the calendar you want to display.</li>
+<li>Leave the display open. To change settings or disconnect, tap the clock five times quickly.</li>
+</ol>
+<p>Anyone who can see the display can read its plans. Only use a calendar you have permission to show. Today is not an emergency or medical monitoring service.</p>
+<div class="links"><a class="button" href="./">Open Today</a></div>
+</main>
+<footer>
+<p>Today is independently operated by Andrzej Marczewski and is not endorsed by Google.</p>
+<p><a href="https://today.marczewski.me.uk/privacy.html">Privacy policy and terms</a> · <a href="https://github.com/daverage/today">Source code</a> · <a href="https://github.com/daverage/today/issues">Support and feedback</a></p>
+<p>Please do not post private calendar data or credentials in public issues.</p>
+</footer>
+</body>
+</html>
