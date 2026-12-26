@@ -6,7 +6,7 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 
 1. Go to [Google Cloud](https://console.cloud.google.com/). Select a dedicated project for Today and enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
 2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Configure the app name Today, a monitored support email and developer contact. Choose External as the audience. Add your own Google account under Test users first.
-3. Use the homepage https://today.marczewski.me.uk/ and privacy policy https://today.marczewski.me.uk/privacy.html. Add the authorised domain marczewski.me.uk and verify ownership in Search Console. Review the supplied public privacy text before launch, including the named operator, your contact details and actual hosting and logging practices.
+3. Use the homepage https://today.marczewski.me.uk/, privacy policy https://today.marczewski.me.uk/privacy.html and terms of service https://today.marczewski.me.uk/privacy.html#terms. Add the authorised domain marczewski.me.uk and verify ownership in Search Console. Review the supplied public privacy text before launch, including the named operator, your contact details and actual hosting and logging practices.
 4. Under Data Access request just these two scopes.
 
        https://www.googleapis.com/auth/calendar.calendarlist.readonly
@@ -22,8 +22,7 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 ## 2. Upload
 
 - Back up the current release privately. Extract locally. Use SFTP, FTPS or your host's secure file manager. Do not put the ZIP in public_html.
-- Place google-client.json inside the existing today-private folder. Ensure PHP can read it and other hosting users cannot. The app needs no database. Email alerts need today-private to be writable by PHP.
-- For email alerts, also upload alerts-lib.php and watch.php into today-private, and run `php /full/path/to/today-private/watch.php` from cron every 15 minutes. Check that PHP mail() delivers, and set up SPF and DKIM for the sending domain.
+- Place google-client.json inside the existing today-private folder. Ensure PHP can read it and other hosting users cannot. The app needs no database.
 - Upload the contents of today.marczewski.me.uk into the matching existing public folder. Include .htaccess on Apache or LiteSpeed if permitted, or set equivalent headers via the host. Upload sw.js last. Do not nest the folders. Ensure index.html is the default and PHP runs on the server.
 - Serve over HTTPS only. Disable CDN caching of PHP, query-string logging for callback.php where possible, analytics, third-party scripts and script rewriting on this subdomain. Never log request cookies or token payloads. Preserve POST Origin, X-Today and X-Display headers. Apply reasonable traffic limits at the hosting layer. Purge stale site files from the CDN. Reload existing displays online.
 - The old private files are ignored. Retire the old service account grant and keys once no other installation uses them. Do not replace the new api.php with the v1 path fix.

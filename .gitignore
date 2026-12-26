@@ -5,8 +5,6 @@ service-account*.json
 config.php
 today-private/*
 !today-private/README.txt
-!today-private/alerts-lib.php
-!today-private/watch.php
 
 *.zip
 .DS_Store

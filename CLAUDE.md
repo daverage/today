@@ -1,0 +1,59 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Today is a full-screen clock and daily plan display for one Google Calendar, left running unattended on a tablet, often for someone who needs large, simple text and never touches it. Plain HTML/CSS/JS plus PHP 8.1+ (cURL, Sodium). No framework, build step, dependencies or test suite.
+
+## Commands
+
+Run from the repository root.
+
+```sh
+# Syntax check
+for f in today.marczewski.me.uk/*.php; do php -l "$f"; done
+for f in today.marczewski.me.uk/*.js; do node --check "$f"; done
+
+# Serve locally
+php -S localhost:8000 -t today.marczewski.me.uk
+```
+
+Google sign-in and every `api.php` action fail locally, because `api.php` rejects any request whose `Origin` is not `HOME` (the live domain). To work on the display, seed a snapshot in the browser console and reload; the failed sync leaves it in place:
+
+```js
+const d=new Date().setHours(0,0,0,0),h=3600000
+localStorage.setItem('today.display.2',JSON.stringify({id:'x',name:'Test',snapshot:{
+ from:d-24*h,until:d+16*24*h,read:Date.now(),
+ rows:[[d+10*h,d+11*h,false,'Dentist','Bring the letter'],[d+34*h,d+35*h,false,'Lunch','']]}}))
+```
+
+The service worker also runs on localhost and serves its cached copies first, so unregister it or use "Bypass for network" when editing.
+
+Deployment is a manual upload, `sw.js` last (START-HERE.md).
+
+## Architecture
+
+`today.marczewski.me.uk/` is the web root. `today-private/` is its sibling on the server and must stay outside it; PHP finds it with `dirname(__DIR__).'/today-private/...'`. It holds only `google-client.json`; `.gitignore` ignores everything there except its README.
+
+**Nothing about users is stored on the server.** This is a firm requirement and a promise made in the README, `index.html` and `privacy.html` (which also holds the terms of use). Events pass through `api.php` to the browser's localStorage. Session state lives in encrypted `__Host-today-*` cookies (`put`/`get` in `api.php`), with a key derived from the OAuth client secret, so rotating the secret signs out every display:
+
+- `flow`: OAuth state and PKCE verifier, 10 minutes
+- `auth`: session id, refresh token and chosen calendar; 15 minutes until a calendar is chosen, then 180 days, renewed whenever the access token is refreshed
+- `access`: short-lived access token
+
+**Request flow.** `app.js` `call()` POSTs to `api.php?action=start|list|choose|sync|logout` with `X-Today: 2` and `X-Display: <session id>`. `callback.php` just defines `TODAY_RETURN` and includes `api.php`, which returns to the page with a hash (`#choose`, `#failed`, ...) handled at the end of `app.js`. A session's calendar cannot be changed once chosen: switching means full Google consent again, so someone at the tablet cannot browse other calendars. A 409 (session id mismatch) wipes the display; any other sync error must keep showing the last snapshot.
+
+**Snapshot format**, shared by `snapshot()` in `api.php` and `display.js`: `{rows:[[startMs,endMs,allDay,title,note]],from,until,read}`. All-day events are UTC midnights and timed events are real instants; `eventsOn()` compares them differently.
+
+**Front end.** `display.js` loads first and owns rendering; `app.js` uses its globals (`el`, `show`, ...). There are no modules. `tick()` runs every second, but `layout()` rebuilds the list only when the day's data changes, `nextChange` passes, or the viewport changes. Anything new that depends on time must feed into `nextChange`.
+
+Settings are saved as `<select>` **indexes** (`format`, `size`, `theme`, `past`, `night`), so reordering options in `index.html` changes the meaning of settings on installed displays; append instead. Theme indexes match `body[data-theme]` in `style.css`. Contact details have their own key (`today.contact.1`) so they survive reconnecting; signing out removes them.
+
+**Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New front-end files must be added to `files`.
+
+**Check-ins (email if a display stops).** The server must store nothing about users, so there are no server-side alerts. `app.js` `checkIn()` calls a user-supplied Healthchecks.io link (`today.checkin.1` in localStorage) at most every five minutes, only after a successful sync; Healthchecks.io emails when the calls stop. The link must never be sent to `api.php`. Its host is allowed in the CSP `connect-src` in `index.html`.
+
+## Conventions
+
+- The live domain is hard-coded in `HOME` (`api.php`), the metadata in `index.html`, and `privacy.html`.
+- Insert calendar text with `textContent` (the `text()` helper), never as HTML. The CSP allows only same-origin scripts, so no inline scripts or CDNs.
+- Interface text is plain British English; dates use `en-GB`.

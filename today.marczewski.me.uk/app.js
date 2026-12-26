@@ -24,7 +24,8 @@ function settings(){
  el('current').textContent=config.name||''
  for(const k of ['format','size','theme','past','night'])el(k).selectedIndex=config[k]??(k==='size'?1:0)
  for(const k of contactFields)el(k).value=contact[k]||''
- loadAlerts()
+ el('checkin').value=checkin
+ if(!checkin)el('checkinStatus').textContent='Off'
  status();dialog.showModal();el('cancel').focus();dialog.scrollTop=0
 }
 el('clock').addEventListener('pointerup',()=>{
@@ -37,25 +38,44 @@ function storeConfig(next){
  config=next;apply()
 }
 const notice=el('notice')
-function showAlerts(a){
- el('alerts').hidden=!a.available&&!a.email
- el('alertEmail').value=a.email
- el('alertHours').value=String(a.hours)
- el('alertStatus').textContent=!a.email?'Off':a.confirmed?'On':'Waiting: open the link in the email to turn alerts on.'
+// An outside service emails the carer when these check-ins stop. The link never goes to our server.
+const checkinKey='today.checkin.1',checkinEvery=300000
+const checkinLink=/^https:\/\/hc-ping\.com\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+let checkin='',lastCheckin=0
+try{checkin=localStorage.getItem(checkinKey)||''}catch{}
+if(!checkinLink.test(checkin))checkin=''
+async function sendCheckin(){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),15000)
+ try{
+  const r=await fetch(checkin,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal})
+  const reply=await r.text()
+  // An unknown link still answers 200, with "OK (not found)".
+  if(reply.includes('not found'))return 'Link not recognised. Copy it again from Healthchecks.io.'
+  if(!r.ok)return 'The check-in service did not accept this. Try again later.'
+  lastCheckin=Date.now()
+  return 'On. Last check-in '+new Date(lastCheckin).toLocaleTimeString('en-GB')
+ }catch{return 'Could not reach the check-in service.'}
+ finally{clearTimeout(timer)}
 }
-async function loadAlerts(){
- el('alerts').hidden=true
- if(!config.id)return
- try{showAlerts(await call('alerts',config.id))}catch{}
+async function checkIn(){
+ if(!checkin||Date.now()-lastCheckin<checkinEvery)return
+ el('checkinStatus').textContent=await sendCheckin()
 }
-const saveAlerts=(id,email,hours,name)=>call('alert-save',id,{email,hours:Number(hours),name})
-el('alertSave').onclick=async()=>{
- const field=el('alertEmail')
- if(!field.checkValidity()){el('alertStatus').textContent='Check the email address.';return}
- el('alertSave').disabled=true;el('alertStatus').textContent='Saving…'
- try{showAlerts(await saveAlerts(config.id,field.value,el('alertHours').value,config.name))}
- catch(e){el('alertStatus').textContent=describe(e)}
- finally{el('alertSave').disabled=false}
+function saveCheckin(){
+ const link=el('checkin').value.trim()
+ if(link&&!checkinLink.test(link)){
+  el('checkinStatus').textContent='Paste the whole link, starting https://hc-ping.com/'
+  el('checkin').focus();return false
+ }
+ if(link)localStorage.setItem(checkinKey,link);else localStorage.removeItem(checkinKey)
+ if(link!==checkin){checkin=link;lastCheckin=0;el('checkinStatus').textContent=link?'Saved':'Off'}
+ return true
+}
+el('checkinTest').onclick=async()=>{
+ el('checkinTest').disabled=true
+ try{if(saveCheckin()&&checkin){el('checkinStatus').textContent='Checking…';el('checkinStatus').textContent=await sendCheckin()}}
+ catch{el('checkinStatus').textContent='Cannot save settings on this device.'}
+ finally{el('checkinTest').disabled=false}
 }
 let pairing='',switching=false
 async function call(action,id='',payload={}){
@@ -87,7 +107,7 @@ async function sync(){
  try{
   const result=await call('sync',id)
   if(!switching&&config.id===id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id===id){
-   saveSnapshot(id,result);error=''
+   saveSnapshot(id,result);error='';checkIn()
   }
  }catch(e){
   if(e.status===409)reset()
@@ -107,7 +127,7 @@ el('connect').onclick=el('switch').onclick=start
 el('forget').onclick=async()=>{
  if(!confirm('Sign out of Today and remove this display’s saved calendar?'))return
  switching=true
- try{await call('logout');localStorage.removeItem(contactKey);reset();location.replace('/')}
+ try{await call('logout');localStorage.removeItem(contactKey);localStorage.removeItem(checkinKey);reset();location.replace('/')}
  catch(e){switching=false;error='Connect to the internet to sign out, or clear this site’s data in your browser.';status()}
 }
 async function pick(){
@@ -121,22 +141,16 @@ async function pick(){
    el('calendars').add(new Option(name,calendar.id))
   }
   el('picker').hidden=false
-  el('setupAlerts').hidden=!list.alerts
-  el('setupEmail').value=list.email||''
   el('connect').textContent='Use another account'
   notice.textContent=''
  }catch(e){notice.textContent=describe(e)}
 }
 el('selectCalendar').onclick=async()=>{
- const email=el('setupAlerts').hidden?'':el('setupEmail').value.trim()
- if(email&&!el('setupEmail').checkValidity()){notice.textContent='Check the email address, or leave it empty.';return}
  el('selectCalendar').disabled=true;notice.textContent='Loading plans…'
  navigator.storage?.persist?.().catch(()=>{})
  try{
   const result=await call('choose',pairing,{calendar:el('calendars').value})
   saveSnapshot(pairing,result)
-  // The display is already showing. A failed email can be retried in settings.
-  if(email)saveAlerts(pairing,email,3,result.name).catch(()=>{})
   el('calendars').replaceChildren();el('picker').hidden=true;notice.textContent=''
   wake()
  }catch(e){notice.textContent=describe(e)}
@@ -147,6 +161,7 @@ el('form').onsubmit=e=>{
  const next={...config}
  for(const k of ['format','size','theme','past','night'])next[k]=el(k).selectedIndex
  try{
+  if(!saveCheckin())return
   contact=Object.fromEntries(contactFields.map(k=>[k,el(k).value.trim()]))
   localStorage.setItem(contactKey,JSON.stringify(contact));showContact()
   storeConfig(next);dialog.close()

@@ -103,7 +103,6 @@ body.night::after{content:'';position:fixed;inset:0;background:rgba(0,0,0,.45);p
 fieldset{margin:14px 0 0;border:1px solid #c7d5db;border-radius:12px;padding:4px 12px 8px}
 legend{font-weight:bold}
 .card label{margin-top:16px}
-.card input{color:#102945;margin-top:8px}
 #contact{flex:none;background:var(--banner);color:var(--clock);text-align:center;padding:1.2vh 4vw;line-height:1.2;font-size:.85em;overflow-wrap:anywhere;border-top:.18vw solid var(--line)}
 #contactPhoneView{white-space:nowrap;margin-left:.4em;color:var(--accent)}
 #contactMessageView{font-size:.8em}
