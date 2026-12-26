@@ -1,6 +1,8 @@
 # Setting up Today
 
-Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use a currently supported PHP version. The public folder and the private folder are siblings, as in your FTP view.
+**Setting up a family tablet?** [Connect a calendar](README.md#set-up-a-display) and [prepare the tablet](#4-prepare-the-tablet). You can use the hosted app without setting up a server.
+
+**Hosting your own copy?** Use HTTPS and a supported PHP release with cURL and Sodium (minimum PHP 8.1). The examples below use today.marczewski.me.uk. For another domain, change `HOME` in `api.php`, the Google redirect URI, and the links and operator details in `index.html`, `about.html` and `privacy.html`.
 
 ## 1. Register the site once
 
@@ -21,6 +23,20 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 
 ## 2. Upload
 
+Keep the two folders side by side. Only the web folder is public.
+
+```text
+today-private/
+  google-client.json
+today.marczewski.me.uk/
+  index.html
+  api.php
+  callback.php
+  ...other public files
+```
+
+The repository includes both folders. A deployment ZIP with `index.html` at its root contains just the public files. Leave an existing private client file in place.
+
 - Back up the current release privately. Extract locally. Use SFTP, FTPS or your host's secure file manager. Do not put the ZIP in public_html.
 - Place google-client.json inside the existing today-private folder. Ensure PHP can read it and other hosting users cannot. The app needs no database.
 - Upload the contents of today.marczewski.me.uk into the matching existing public folder. Include .htaccess on Apache or LiteSpeed if permitted, or set equivalent headers via the host. Upload sw.js last. Do not nest the folders. Ensure index.html is the default and PHP runs on the server. The About page is static and does not require sign-in or JavaScript. Verify about.html and privacy.html open directly in a fresh browser before resubmitting branding verification.
@@ -38,12 +54,18 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 ## 4. Prepare the tablet
 
 - Keep it plugged in and connected to Wi-Fi.
-- Stand it sideways if you can. The plans get much more room.
+- Try both orientations from the seat where the display will be read. Turn the tablet sideways for a separate plans panel or upright for a longer list.
+- Tap the clock five times quickly. In **Clock and colours**, choose **Digital** or **Analogue** and press **Save**. Check the next appointment is easy to read.
+- For a quieter display choose **Now and next only**. To keep a full list without crossed-out rows, choose **All of today** and **Always hide** under **Finished appointments**.
 - Turn off automatic locking. On an iPad use Settings, Display & Brightness, Auto-Lock, Never. On Android set the longest screen timeout, or use Stay awake in Developer options. Do this even if Today reports an active wake lock: Home Screen apps on older iPadOS versions, reportedly before 18.4, could still go to sleep.
 - To stop someone leaving Today by accident, use Guided Access on an iPad (Settings, Accessibility) or app pinning on Android. In Guided Access, check that its own Display Auto-Lock is also set to Never.
 - Add your name in Advanced settings, so the screen can say who to ask if it stops updating.
 
 ## Troubleshooting
+
+- **No clothing suggestion?** Check **Advanced settings → Weather**. Suggestions appear only from 7am until 7pm, when conditions warrant one and room allows. The compact forecast in the plans heading has no clothing line. For the fuller landscape view use a digital clock with weather under the date.
+- **An edit is missing?** Check the calendar name, last successful sync and device time zone. Choose **Check calendar now**. An offline display can show only previously saved plans.
+- **Display asleep after a restart?** Reopen Today from the Home Screen and check the device’s automatic lock settings. Today cannot guarantee automatic launch after a restart.
 
 - redirect_uri_mismatch means the authorised redirect URI or client is wrong. Check the exact host and callback.php path.
 - Session expired usually means a missing secure cookie, a browser change or waiting longer than ten minutes. Complete calendar selection within 15 minutes of consent.

@@ -1,54 +1,65 @@
 # Today
 
-A full-screen clock and today's plans, in large readable text, from one Google Calendar. Made to be left running on a tablet or spare phone, so anyone can see at a glance what day it is and what is happening.
+Turn a spare tablet or phone into a large clock and daily planner. Family members edit a shared Google Calendar from their own devices. The person looking at Today can see what’s happening without touching the screen.
 
-**Live at [today.marczewski.me.uk](https://today.marczewski.me.uk/)**
+**[Open Today](https://today.marczewski.me.uk/)** · [About Today](https://today.marczewski.me.uk/about.html) · [Hosting guide](START-HERE.md)
 
-![Today on a tablet: the time, the date and a list of the day's appointments](docs/display.png)
+| Digital clock | Analogue clock |
+| --- | --- |
+| ![Digital time with weather below the date and appointments on the right](docs/display.png) | ![Analogue dial with compact weather beside the plans heading](docs/analogue.png) |
 
-| Black on white | Yellow on black | First visit |
-|---|---|---|
-| ![Black on white colours on a phone](docs/display-light.png) | ![Yellow on black colours on a phone](docs/display-contrast.png) | ![The Connect Google Calendar screen](docs/welcome.png) |
+*Both examples show the same fictional appointments.*
 
-*Screenshots use made-up appointments.*
+## Set up a display
 
-## What it does
+1. Choose a calendar containing only what you want visible. If a family member manages it, give the tablet’s Google account permission to see event details and make sure the calendar appears in its list.
+2. Open [Today](https://today.marczewski.me.uk/) on a trusted device. For full screen, add it to the Home Screen and launch it there before signing in.
+3. Select **Connect Google Calendar**, allow both read-only permissions, choose the calendar and press **Show this calendar**.
+4. Keep the device plugged in, leave Today open and [check the screen lock settings](START-HERE.md#4-prepare-the-tablet). Restart the device once to check whether you need to reopen Today.
 
-- Large digital or analogue clock, with weekday, date and time of day. In settings, choose **Clock style**. The 12/24-hour setting controls digital times and appointments. With an analogue clock, weather moves beside the dial on upright tablets if it fits, or beside the plans heading. Switching back to digital restores your weather position.
-- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment gets a warm tint and an outline, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. Notes expand into spare space. Tomorrow is hidden by default and can be shown under its own heading after today’s timed plans finish. Now and next only hides finished and later plans and shows all-day items when no timed plans remain.
-- Optional weather, with what to expect for the rest of the day, such as "Rain from 1:00 pm". It can sit beside Today's plans, under the date, or beside the clock on an upright tablet, with optional clothing suggestions
-- Text is as large as you choose, easing down only when what is on now and next would not fit
-- Dims at night
-- Keeps a name, message and phone number on screen, if added
-- Can alert you by email through Healthchecks.io if the display stops checking in
-- Today's appointments with their places and notes, shown for what is on now, next and all day. Declined invitations are left out, and long notes and links are trimmed
-- One or two all-day events come first, then what is on now and next. Three or more share one block. If they cannot all fit, they take turns in one row, eight seconds each
-- Nothing needs a touch, and touching moves nothing. Scrolling the plans can be turned on in settings; the list returns to the top after a minute. When the day is too full for the screen, a line says how many appointments are still to come
-- Sideways, the clock, date, weather and contact details are on the left and the plans fill the right. Upright, they are stacked. Text sizes follow the screen
-- Checks for changes on opening, returning to the display and reconnecting. While visible, checks every two minutes from 6am to 9pm and every 15 minutes overnight (five with check-ins). In the 15 minutes before a saved timed appointment it checks every 30 seconds, even at night.
-- Keeps working from the last saved copy (about two weeks of events) if the connection drops, and shows when plans were last updated after five minutes without a successful daytime sync. Overnight the warning allows for the longer interval. Temporary failures retry with increasing delays up to 15 minutes. If Google revokes access, reconnect in settings.
-- Keeps the screen awake where the browser allows it
-- Installs to the Home Screen as an app
+**Tap the clock five times quickly** to open settings, or press **S** five times on a keyboard. Press **Save** to keep changes. Settings close after three minutes of inactivity.
 
-## Using it
+## Make the display easy to read
 
-1. Open the site on the device that will be the display. For full screen, add it to the Home Screen first and open it from there.
-2. Choose **Connect Google Calendar** and allow both read-only permissions.
-3. Pick a calendar and choose **Show this calendar**.
+| Setting | What it does |
+| --- | --- |
+| Clock style | Choose **Digital** (default) or **Analogue**. The 12/24-hour preference applies to digital time and appointment times. |
+| Plans to show | **All of today** shows the day’s list. **Now and next only** keeps current appointments and the next start time, including simultaneous events. All-day plans appear when no timed appointments remain. |
+| Finished appointments | Hide them when space is tight, always hide them, or show them crossed out. This applies to **All of today**. |
+| When today’s appointments end | Stay on today by default. In **All of today**, you can opt into a separate tomorrow section once no timed appointments remain. |
+| Mark the next one as Soon | Highlight the next appointment 15 minutes before it starts. Choose a different interval or turn this off. |
+| Text, colours and night mode | Pick a maximum text size and one of six colour schemes. Night dimming runs from 9pm to 6am when enabled. |
+| Scrolling | Off by default. If enabled, the list returns to the top after a minute. |
 
-Keep the device plugged in and turn off its automatic lock. [START-HERE.md](START-HERE.md#4-prepare-the-tablet) has the steps.
+The current appointment has a solid background. Notes expand into available space. On busy days Today prioritises current and next appointments and indicates how many more are below. Three or more all-day events can share a row or take turns.
 
-The person looking at the screen never has to press anything.
+**For whoever manages the calendar:** put the most important instruction first in the event description. Today displays the event title, location and notes, but long text may be shortened. Use the appointment time for the action the person needs to take. For example, if a taxi arrives at 10:40 for an 11:00 appointment, a 10:40 event titled *Taxi to physiotherapy* makes the pickup time clear.
 
-**To open settings, tap the time five times quickly.** With a keyboard, press S five times quickly. The display summary shows calendar freshness, offline coverage, wake lock and check-in configuration. Use **Check calendar now** for a manual refresh. Choose the clock format, text size, colours and appointment options here.
+[View the first sign-in screen](docs/welcome.png) · [Upright tablet with weather](docs/display-light.png) · [High-contrast phone display](docs/display-contrast.png)
 
-**Advanced settings** contains weather, email alerts, calendar selection, sign-out, app controls and contact details. A contact photo is optional. It is cropped and stored in this browser only. Replace or remove it manually when it changes. Settings close after three minutes without a touch, and unsaved changes are lost.
+## Advanced settings
 
-> Use a trusted device. Anyone who can see or touch the display can read its saved events. A calendar shared to hold only what should be shown works best.
+- **Who to ask** can show a name, phone number, short note and optional photo. The photo stays in the browser. Replace or remove it manually if it changes.
+- **Weather** is optional. Choose a town and temperature unit. A digital display uses your preferred weather position where space allows. An analogue display puts weather beside the dial on upright tablets when it fits, otherwise beside **Today’s plans**. Switching back to digital restores the saved position.
+- **Clothing suggestions** appear from 7am until 7pm local time when enabled, relevant to the forecast and there is room. The compact weather beside **Today’s plans** never includes clothing advice. To see it in landscape, choose **Digital** and **Under the date**.
+- **Calendar and app** lets you change calendar, switch Google accounts or sign out. Switching clears saved plans and the display’s check-in link, then requires fresh consent.
+
+## Connection and offline use
+
+Open settings to see the last successful sync, offline coverage and wake lock status. **Check calendar now** requests a fresh copy immediately.
+
+| While Today is visible | Calendar checks |
+| --- | --- |
+| Opening, returning or reconnecting | Immediately |
+| 6am to 9pm | Every two minutes |
+| 9pm to 6am | Every 15 minutes, or five with monitoring enabled |
+| Within 15 minutes of a saved timed appointment | Every 30 seconds, including overnight |
+
+The clock uses the device’s local time. After a successful sync, about two weeks of plans are available offline. Changes made elsewhere arrive after a successful connection. If five minutes pass without a successful daytime sync, Today shows when plans were last refreshed. Overnight it allows for the longer interval. Failed requests retry with increasing delays up to 15 minutes. If Google ends access, open settings and select **Reconnect Google Calendar**.
 
 ### An email if the display stops
 
-A closed page cannot send an email, so an outside service watches for silence:
+Healthchecks.io can email a family member if an individual display stops reporting.
 
 1. Tap **Open Healthchecks.io** under **Advanced settings** and create a separate check for each display. Reusing a URL lets one healthy display mask another going offline. Set its period to 10 minutes and its grace time to how long to wait before emailing, such as 3 hours.
 2. Add the email address to notify there.
@@ -64,7 +75,7 @@ The link belongs to this browser and calendar session. Switching accounts or cal
 
 - Weather, if turned on, comes straight from [Open-Meteo](https://open-meteo.com/) to the browser. The chosen place never goes to the Today server. Open-Meteo's free service is for non-commercial use.
 - Access is read-only. Today cannot change your calendar.
-- The app saves nothing about you on the server. Events pass through the server to your device and are saved only in that browser.
+- The app keeps no server-side calendar database. Events pass through the server to the browser. The host may keep ordinary access logs.
 - Google tokens and the chosen calendar are kept in encrypted, HttpOnly cookies, lasting up to 180 days from renewal.
 - A check-in link, if added, is saved only in that browser, which contacts Healthchecks.io directly.
 - Signing out removes the saved copy from that device. To revoke access everywhere, remove Today in your [Google Account connections](https://myaccount.google.com/connections).
@@ -99,13 +110,13 @@ You need PHP 8.1 or later with cURL and Sodium, HTTPS, and a Google Cloud projec
 
 [START-HERE.md](START-HERE.md) has the full steps: registering with Google, uploading, testing and publishing.
 
-To run it on your own domain, change `HOME` at the top of `api.php`, the matching redirect URI in Google Cloud, and the name, domain and details in `about.html` and `privacy.html`.
+To run it on your own domain, change `HOME` at the top of `api.php`, the matching redirect URI in Google Cloud, and the domain, links and operator details in `index.html`, `about.html` and `privacy.html`.
 
 Put your `google-client.json` in `today-private/` on the server. **Never commit it.** `.gitignore` blocks it here.
 
 ### Local tests
 
-For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. The test uses a temporary site and intercepts Google Calendar, Healthchecks and Open-Meteo traffic.
+For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. Run `python tests/public-pages.py` to check unauthenticated access and privacy links. The browser suite uses a temporary site and intercepts Google Calendar, Healthchecks and Open-Meteo traffic.
 
 ## Author
 
