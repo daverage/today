@@ -1,0 +1,10 @@
+# Google OAuth secrets and old v1 credentials: never commit
+google-client.json
+client_secret*.json
+service-account*.json
+config.php
+today-private/*
+!today-private/README.txt
+
+*.zip
+.DS_Store
