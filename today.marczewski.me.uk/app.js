@@ -3,13 +3,14 @@ const storageKey='today.display.2',contactKey='today.contact.1',dialog=el('prefs
 const contactFields=['contactName','contactPhone','contactMessage']
 let contact={}
 try{contact=JSON.parse(localStorage.getItem(contactKey)||'{}')}catch{}
-const selects=['format','size','theme','past','night','soon','weather','unit','words','clothing','scroll','focusMode','previewDay']
+const selects=['clockStyle','format','size','theme','past','night','soon','weather','unit','words','clothing','scroll','focusMode','previewDay']
 const defaults={size:1,soon:3}
 let config={},busy=false,lock=null,error='',offlineReady=false,firstTap=0,taps=0
 try{localStorage.removeItem('today.display.1');config=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
 function apply(){
  document.body.classList.toggle('welcome',!config.id)
  zoom()
+ setClockStyle(config.clockStyle)
  const simple=config.focusMode===1,preview=!simple&&config.previewDay===1
  if(simple!==focusOnly||preview!==previewTomorrow)nextChange=0
  focusOnly=simple;previewTomorrow=preview
@@ -106,6 +107,8 @@ function planOptions(){
  el('pastLabel').hidden=el('previewLabel').hidden=simple
 }
 el('focusMode').onchange=planOptions
+function clockHint(){el('autoPosition').hidden=!el('clockStyle').selectedIndex}
+el('clockStyle').onchange=clockHint
 function settings(){
  if(dialog.open)return
  el('advanced').open=false
@@ -115,6 +118,7 @@ function settings(){
  markScheme()
  for(const k of contactFields)el(k).value=contact[k]||''
  previewPhoto(contact.photo)
+ clockHint()
  weatherSettings()
  el('checkin').value=checkin
  el('autoReload').checked=config.autoReload!==false

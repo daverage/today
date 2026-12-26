@@ -14,7 +14,7 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 
 ## What it does
 
-- Large clock, weekday, date and time of day
+- Large digital clock, analogue clock or both, with weekday, date and time of day. In settings, choose **Clock style**. The 12/24-hour setting controls digital times and appointments. With an analogue clock, weather moves beside the dial on upright tablets if it fits, or beside the plans heading. Switching back to digital restores your weather position.
 - Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment gets a warm tint and an outline, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. Notes expand into spare space. Tomorrow is hidden by default and can be shown under its own heading after today’s timed plans finish. Now and next only hides finished and later plans and shows all-day items when no timed plans remain.
 - Optional weather, with what to expect for the rest of the day, such as "Rain from 1:00 pm". It can sit beside Today's plans, under the date, or beside the clock on an upright tablet, with optional clothing suggestions
 - Text is as large as you choose, easing down only when what is on now and next would not fit

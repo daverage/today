@@ -284,7 +284,46 @@ function eventsOn(y,m,d){
  }).sort((a,b)=>Number(b[2])-Number(a[2])||a[0]-b[0])
 }
 function partOfDay(h){return h>=21?'night time':h<6?'early morning':h<12?'morning':h<18?'afternoon':'evening'}
+// Draw the dial once, only for displays that need it. The digital text
+// remains the accessible time in combined mode.
+let clockStyle=0,dialMinute=-1
+function buildDial(){
+ const marks=el('markers')
+ const mark=(tag,attrs)=>{
+   const node=document.createElementNS('http://www.w3.org/2000/svg',tag)
+   for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v)
+   marks.append(node)
+   return node
+ }
+ for(let i=0;i<60;i++){
+   const major=i%5===0
+   mark('line',{y1:-113,y2:major?-104:-109,stroke:'currentColor','stroke-width':major?4:1.6,transform:'rotate('+i*6+')'})
+   if(major){
+     const angle=i*Math.PI/30
+     mark('text',{x:86*Math.sin(angle),y:9-86*Math.cos(angle),'text-anchor':'middle',fill:'currentColor'}).textContent=i/5||12
+   }
+ }
+}
+function setClockStyle(value){
+ const style=value===1||value===2?value:0
+ if(style===clockStyle)return
+ if(style&&!el('markers').childElementCount)buildDial()
+ clockStyle=style;dialMinute=-1;nextChange=0
+ document.body.dataset.clock=style
+ el('dial').setAttribute('aria-hidden',style!==1)
+}
+function setHands(now){
+ const minutes=now.getHours()*60+now.getMinutes()
+ if(minutes!==dialMinute){
+   el('hourHand').setAttribute('transform','rotate('+minutes%720/2+')')
+   el('minuteHand').setAttribute('transform','rotate('+now.getMinutes()*6+')')
+   dialMinute=minutes
+ }
+ const label=(hour(now)+' '+period(now)).trim()
+ if(el('dial').getAttribute('aria-label')!==label)el('dial').setAttribute('aria-label',label)
+}
 function render(now){
+ if(clockStyle)setHands(now)
  const update=(id,value)=>{if(el(id).textContent!==value)el(id).textContent=value}
  update('time',hour(now));update('period',period(now))
  const h=now.getHours()
@@ -333,7 +372,10 @@ function displayHealthy(snapshot){
   const r=node.getBoundingClientRect(),style=getComputedStyle(node)
   return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&style.visibility==='visible'&&style.opacity!=='0'
  }
- if(!visible(el('time'))||!visible(main))return false
+ if(!visible(main)||clockStyle!==1&&!visible(el('time')))return false
+ if(clockStyle&&(!visible(el('dial'))||el('hourHand').getAttribute('transform')!=='rotate('+dialMinute%720/2+')'||
+    el('minuteHand').getAttribute('transform')!=='rotate('+now.getMinutes()*6+')'||
+    dialMinute!==now.getHours()*60+now.getMinutes()))return false
  const area=main.getBoundingClientRect()
  return [...main.children].some(row=>{
   const r=row.getBoundingClientRect()
