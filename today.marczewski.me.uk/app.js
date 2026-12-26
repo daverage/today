@@ -3,34 +3,58 @@ const storageKey='today.display.2',contactKey='today.contact.1',dialog=el('prefs
 const contactFields=['contactName','contactPhone','contactMessage']
 let contact={}
 try{contact=JSON.parse(localStorage.getItem(contactKey)||'{}')}catch{}
-const selects=['format','size','theme','past','night','soon']
+const selects=['format','size','theme','past','night','soon','weather','unit','words','clothing','scroll']
 const defaults={size:1,soon:3}
 let config={},busy=false,lock=null,error='',offlineReady=false,firstTap=0,taps=0
 try{localStorage.removeItem('today.display.1');config=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
 function apply(){
  document.body.classList.toggle('welcome',!config.id)
+ zoom()
  show(config.snapshot||{},!!config.format,config.size??1,config.theme??0,config.past??0,config.night??0,config.soon??defaults.soon)
+ allowScroll(config.scroll===1)
+ updateWeather()
 }
+// The welcome page and settings can be enlarged with two fingers. The display cannot, so that a touch never leaves it zoomed.
+const viewportTag=document.querySelector('meta[name=viewport]')
+function zoom(){
+ const content='width=device-width,initial-scale=1'+(config.id&&!dialog.open?',maximum-scale=1,user-scalable=no':'')
+ if(viewportTag.content!==content)viewportTag.content=content
+}
+dialog.addEventListener('close',zoom)
 // Kept apart from the calendar so that signing in again does not lose it.
 function showContact(){
  for(const k of contactFields)el(k+'View').textContent=contact[k]||''
  el('contact').hidden=!contactFields.some(k=>contact[k])
- nextChange=0;tick()
+ nextChange=0;tick();drawWeather()
 }
 function status(){
  const stamp=config.snapshot?.read
  el('status').textContent=[error,stamp?'Last successful sync '+new Date(stamp).toLocaleString('en-GB'):''].filter(Boolean).join('\n')
  el('health').textContent=(offlineReady?'Offline app ready':'Offline app not yet available')+' · '+(lock?'Screen wake lock active':'Check auto-lock settings')
 }
+// Each colour scheme is chosen from a small picture of it. The hidden select keeps the choice until Save.
+const swatches=[...el('theme').options].map((option,i)=>{
+ const button=text(el('swatches'),'button',''),mini=text(button,'span','','mini')
+ button.type='button';mini.dataset.theme=i;mini.setAttribute('aria-hidden','true')
+ const left=text(mini,'span',''),right=text(mini,'span','')
+ text(left,'b','3:15');text(left,'i','Tuesday')
+ text(right,'i','Now','mini-now');text(right,'i','Soon','mini-near');text(right,'i','Later');text(right,'i','Finished','mini-past')
+ text(button,'span',option.text)
+ button.onclick=()=>{el('theme').selectedIndex=i;markScheme()}
+ return button
+})
+function markScheme(){swatches.forEach((b,i)=>b.setAttribute('aria-pressed',i===el('theme').selectedIndex))}
 function settings(){
  if(dialog.open)return
  el('current').textContent=config.name||''
  for(const k of selects)el(k).selectedIndex=config[k]??defaults[k]??0
+ markScheme()
  for(const k of contactFields)el(k).value=contact[k]||''
+ weatherSettings()
  el('checkin').value=checkin
  el('autoReload').checked=config.autoReload!==false
  if(!checkin)el('checkinStatus').textContent='Off'
- status();dialog.showModal();el('cancel').focus();dialog.scrollTop=0;stayOpen()
+ status();dialog.showModal();zoom();el('cancel').focus();dialog.scrollTop=0;stayOpen()
 }
 // Settings left open would cover the plans and pause check-ins. Time spent in
 // another tab, such as Healthchecks.io, does not count.
@@ -41,10 +65,14 @@ function stayOpen(){
 }
 for(const type of ['pointerdown','keydown','input','scroll'])dialog.addEventListener(type,stayOpen,{passive:true})
 document.addEventListener('visibilitychange',stayOpen)
-el('clock').addEventListener('pointerup',()=>{
+function knock(){
  const t=performance.now()
  if(!taps||t-firstTap>2400){firstTap=t;taps=0}
  if(++taps===5){taps=0;settings()}
+}
+el('clock').addEventListener('pointerup',knock)
+document.addEventListener('keydown',e=>{
+ if(config.id&&!dialog.open&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.toLowerCase()==='s'){e.preventDefault();knock()}
 })
 function storeConfig(next){
  localStorage.setItem(storageKey,JSON.stringify(next))
@@ -139,7 +167,7 @@ function describe(e){
 }
 function reset(){
  localStorage.removeItem(checkinKey);changeLink('')
- localStorage.removeItem(storageKey);config={};error='';signInLost=false;apply();dialog.close()
+ localStorage.removeItem(storageKey);config={};error='';signInLost=false;clearWeather();apply();dialog.close()
 }
 function saveSnapshot(id,result){
  if(!Array.isArray(result.rows)||!Number.isFinite(result.read)||!(result.until>result.from))throw Error()
@@ -207,7 +235,9 @@ el('form').onsubmit=e=>{
  const next={...config,autoReload:el('autoReload').checked}
  for(const k of selects)next[k]=el(k).selectedIndex
  try{
-  if(!saveCheckin())return
+  const place=chosenPlace()
+  if(place===false||!saveCheckin())return
+  next.place=place
   contact=Object.fromEntries(contactFields.map(k=>[k,el(k).value.trim()]))
   localStorage.setItem(contactKey,JSON.stringify(contact));showContact()
   storeConfig(next);dialog.close()

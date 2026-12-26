@@ -1,6 +1,6 @@
 """Optional integration test. Requires Playwright for Python with Chromium.
 Uses a local copy, simulated calendar responses and intercepted check-ins.
-Runs everything, or one independent part: checkins, layouts or view.
+Runs everything, or one independent part: checkins, layouts, view or weather.
 """
 import datetime
 import functools
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
     errors = []
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
-    assert part in ('all', 'checkins', 'layouts', 'view'), part
+    assert part in ('all', 'checkins', 'layouts', 'view', 'weather'), part
     if part in ('all', 'checkins'):
         ctx = browser.new_context(viewport={'width': 844, 'height': 390})
         page = ctx.new_page()
@@ -98,7 +98,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.evaluate('!localStorage.getItem(checkinKey) && !checkin')
         assert not errors, errors
         print('PASS check-ins, session reset, offline check, staged update and reload')
-    if part != 'checkins':
+    if part in ('all', 'layouts', 'view'):
         # What the viewer sees: a separate page with a controlled clock.
         H = 3600000
         view = browser.new_context(viewport={'width': 1024, 'height': 768}, service_workers='block')
@@ -127,23 +127,26 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         busy = [[0, 24, True, 'Bin day', ''], [8, 9, False, 'Breakfast', ''], [10, 11, False, 'Carer visit', 'Sarah'],
                 [12, 13, False, 'Dentist', 'High Street\nBring the letter'], [14, 15, False, 'Lunch', ''],
                 [16, 17, False, 'Physio', 'Exercise sheet'], [18, 19, False, 'Phone call', ''], [20, 21, False, 'Film', '']]
-        for width, height in () if part == 'view' else ((1024, 768), (844, 390), (390, 844), (768, 1024)):
+        for width, height in () if part == 'view' else ((1024, 768), (844, 390), (390, 844), (768, 1024), (744, 1133), (1133, 744)):
             page.set_viewport_size({'width': width, 'height': height})
             for size in range(4):
-                display(busy, size=size)
+                display(busy, size=size, contact='Andrzej')
                 got = page.evaluate("""()=>{
                   const m=main.getBoundingClientRect(),rows=[...main.querySelectorAll('article')].filter(r=>!r.hidden)
                   const box=r=>r.getBoundingClientRect()
-                  return {first:rows.filter(r=>r.querySelector('.when').textContent!=='All day').slice(0,2).map(r=>r.className.split(' ')[0]),
+                  return {inFull:rows.filter(r=>r.matches('.current,.next')).map(r=>box(r).bottom<=m.bottom+2),short:!!document.querySelector('.short'),
+                    first:rows.filter(r=>r.querySelector('.when').textContent!=='All day').slice(0,2).map(r=>r.className.split(' ')[0]),
                     allDayFirst:rows[0].querySelector('.when').textContent==='All day',
                     cut:rows.filter(r=>box(r).top<m.bottom-2&&box(r).bottom>m.bottom+2).length,
                     shown:rows.filter(r=>box(r).bottom<=m.bottom+2).length,total:rows.length,
                     overflow:main.scrollHeight>main.clientHeight+1,more:el('more').hidden?'':el('more').textContent,
-                    spare:el('more').getBoundingClientRect().height-parseFloat(getComputedStyle(el('more')).fontSize)*1.2-innerHeight*.024,
+                    spare:el('more').getBoundingClientRect().height-parseFloat(getComputedStyle(el('more')).fontSize)*2.2,
                     following:rows.map(r=>box(r)).find(b=>b.bottom>m.bottom+2)?.height||0,
                     bottom:Math.max(m.bottom,el('more').getBoundingClientRect().bottom)}}""")
                 where = (width, height, size, got)
                 assert got['bottom'] <= height + 1, where
+                assert got['inFull'][0] and not got['short'], where
+                assert min(width, height) < 600 or all(got['inFull']), where  # tablets show now and next whole
                 if got['overflow']:
                     assert got['first'] == ['current', 'next'], where
                     assert not got['allDayFirst'] or got['shown'] >= 3, where  # now and next stay in view
@@ -156,10 +159,19 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
             sys.exit()
         page.set_viewport_size({'width': 1024, 'height': 768})
         display(busy, size=3)
-        page.evaluate('main.scrollTop=9999')
+        # Touching or scrolling the plans must change nothing.
+        look = "[main.scrollTop,el('more').textContent,main.getBoundingClientRect().height,main.innerHTML].join()"
+        before = page.evaluate(look)
+        assert ' more today' in before
+        page.mouse.move(500, 500)
+        page.mouse.wheel(0, 600)
+        page.mouse.down()
+        page.mouse.move(500, 300, steps=4)
+        page.mouse.up()
+        touch = view.new_cdp_session(page)
+        touch.send('Input.synthesizeScrollGesture', {'x': 500, 'y': 500, 'yDistance': -300, 'gestureSourceType': 'touch'})
         page.wait_for_timeout(200)
-        page.clock.run_for(61000)
-        assert page.evaluate('main.scrollTop') == 0
+        assert page.evaluate(look) == before
         display([[0, 24, True, 'Bin day', ''], [8, 9, False, 'Breakfast', ''], [10, 11, False, 'Carer', ''],
                  [12, 13, False, 'Dentist', ''], [14, 15, False, 'Lunch', '']])
         order = page.locator('article section div').all_text_contents()
@@ -169,6 +181,72 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         order = page.locator('article section div').all_text_contents()
         assert page.locator('.group section div').count() == 5 and page.locator('#more').is_hidden()
         assert order[:4] == ['Carer', 'Dentist', 'Dinner', 'Day 0'], order
+        # Two at once are two blocks, on now or about to start.
+        for start, kind in ((10, 'current'), (10.6, 'near')):
+            for size in (1, 3):
+                display([[start, 11, False, 'Carer', 'Note'], [start, 11.5, False, 'Dentist', '']], size=size)
+                gap = page.evaluate("k=>{const [a,b]=[...document.querySelectorAll('.'+k)].map(n=>n.getBoundingClientRect());return b.top-a.bottom}", kind)
+                assert gap >= 8, (kind, size, gap)
+        # Scrolling is off unless chosen, reaches the last appointment, and goes back to the top by itself.
+        display([[n, n + .5, False, 'Item %d' % n, ''] for n in range(11, 23)], size=2)
+        assert page.evaluate("getComputedStyle(main).overflowY") == 'hidden'
+        page.evaluate('storeConfig({...config,scroll:1})')
+        before = page.inner_text('#more')
+        page.mouse.move(700, 500)
+        page.mouse.wheel(0, 5000)
+        page.wait_for_timeout(300)
+        assert page.evaluate("main.scrollTop>0&&main.lastElementChild.getBoundingClientRect().bottom<=main.getBoundingClientRect().bottom+2")
+        assert 'more' in before and not page.inner_text('#more').strip()
+        page.clock.run_for(61000)
+        page.wait_for_timeout(300)
+        assert page.evaluate('main.scrollTop') == 0 and page.inner_text('#more') == before
+        page.evaluate('settings()')
+        assert page.evaluate("el('scroll').selectedIndex") == 1
+        assert page.locator('#swatches button').count() == page.evaluate("el('theme').length") == 6
+        assert page.evaluate("new Set([...document.querySelectorAll('.mini')].map(m=>getComputedStyle(m).backgroundColor+getComputedStyle(m.querySelector('.mini-now')).backgroundColor)).size") == 6
+        # Settings can be enlarged; the display never can. Save is always in view, and weather asks for nothing until wanted.
+        assert 'user-scalable' not in page.get_attribute('meta[name=viewport]', 'content')
+        for width, height in ((1024, 768), (390, 844), (844, 390), (320, 568)):
+            page.set_viewport_size({'width': width, 'height': height})
+            assert page.evaluate("(()=>{const r=el('save').getBoundingClientRect(),d=dialog;return r.top>0&&r.bottom<=innerHeight&&d.scrollWidth<=d.clientWidth})()"), (width, height)
+        page.set_viewport_size({'width': 1024, 'height': 768})
+        assert page.locator('#place').is_hidden()
+        page.click('#cancel')
+        page.wait_for_timeout(100)
+        assert 'user-scalable=no' in page.get_attribute('meta[name=viewport]', 'content')
+        for _ in range(5):
+            page.keyboard.press('s')
+        assert page.locator('#prefs').is_visible()
+        page.keyboard.type('sssss')
+        assert page.locator('#prefs').is_visible()
+        # A preview must not borrow any colour from the scheme in use.
+        looks = [page.evaluate("t=>{document.body.dataset.theme=t;return [...document.querySelectorAll('.mini,.mini *')].map(n=>{const s=getComputedStyle(n);return s.color+s.backgroundColor+s.boxShadow}).join()}", t) for t in range(6)]
+        assert len(set(looks)) == 1
+        page.locator('#swatches button').nth(4).click()
+        page.click('#save')
+        assert page.evaluate("config.theme===4&&document.body.dataset.theme==='4'")
+        page.evaluate("storeConfig({...config,scroll:0,theme:0})")
+        # When now, next and the all-day row cannot all fit, text eases down before the next appointment is hidden.
+        original, hidden = page.viewport_size, []
+        page.set_viewport_size({'width': 744, 'height': 1133})
+        display([[0, 0, True, 'Birthday', ''], [0, 0, True, 'Bin day', ''], [0, 0, True, 'Anna away', ''],
+                 [10, 11, False, 'Another appointment', 'Hospital\nAnna gets you at 11'], [10.6, 12, False, 'Dentist', 'Bring the letter']], size=2)
+        for height in range(450, 700, 10):  # weather and contact details leave this much for plans
+            if not page.evaluate("""h=>{el('plans').style.cssText='flex:none;height:'+h+'px';layout(Date.now())
+              const m=main.getBoundingClientRect().bottom+2,a=[...document.querySelectorAll('.current,.next')]
+              return a.length===2&&a.every(r=>r.getBoundingClientRect().bottom<=m)}""", height):
+                hidden.append(height)
+        assert not hidden, hidden
+        page.set_viewport_size(original)
+        # Too many to fit: one row shows each in turn and none is left behind 'more today'.
+        display([[0, 24, True, 'Day %d' % n, 'Note %d' % n] for n in range(6)] + busy[2:], size=3)
+        shown = "[...document.querySelectorAll('.turn.on')].map(n=>n.firstElementChild.textContent).join()"
+        seen, height = set(), page.evaluate("document.querySelector('.turns').offsetHeight")
+        for _ in range(6):
+            seen.add(page.evaluate(shown))
+            assert page.evaluate("document.querySelector('.turns').getBoundingClientRect().bottom<=main.getBoundingClientRect().bottom+1") and page.evaluate("document.querySelector('.turns').offsetHeight") == height
+            page.clock.run_for(8000)
+        assert seen == {'Day %d' % n for n in range(6)}, seen
         crossed = '''()=>[...main.querySelectorAll('article')].filter(r=>!r.hidden&&
           getComputedStyle(r.querySelector('section div')).textDecorationLine==='line-through').map(r=>r.querySelector('section div').textContent)'''
         display([[8, 9, False, 'Breakfast', 'Toast'], [10, 11, False, 'Carer visit', ''], [12, 13, False, 'Dentist', '']])
@@ -176,8 +254,9 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.locator('.current .when').evaluate('n=>n.firstChild.textContent') == 'Now'
         assert page.locator('.current .until').text_content() == 'until 11:00 am'
         assert page.locator('.soon').count() == 0
-        assert page.evaluate('''()=>[...document.querySelectorAll('.past .when,.past section div,.past p')]
-          .map(n=>getComputedStyle(n).textDecorationLine)''') == ['line-through'] * 3
+        assert page.evaluate('''()=>[...document.querySelectorAll('.past .when,.past section div')]
+          .map(n=>getComputedStyle(n).textDecorationLine)''') == ['line-through'] * 2
+        assert page.locator('.past p').is_hidden()  # finished notes only add clutter
         page.clock.run_for(H)
         assert page.evaluate(crossed) == ['Breakfast', 'Carer visit'], page.evaluate(crossed)
         assert page.locator('.soon section div').all_text_contents() == ['Dentist']
@@ -218,5 +297,107 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.inner_text('#part') == 'early morning' and page.evaluate("document.body.classList.contains('night')")
         assert not errors, errors
         print('PASS whole rows, now before next, old plans, sign-in lost, settings timeout')
+    if part in ('all', 'weather'):
+        view = browser.new_context(viewport={'width': 1024, 'height': 768}, service_workers='block', timezone_id='Europe/London')
+        page = view.new_page()
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        asked, sent, down = [], [], []
+        start = datetime.datetime(2026, 1, 10, tzinfo=datetime.timezone.utc).timestamp()
+        def forecast(route):
+            asked.append(route.request.url)
+            if down:
+                return route.abort()
+            n = 72
+            route.fulfill(headers={'Access-Control-Allow-Origin': '*'}, json={
+                'current': {'temperature_2m': 8.2, 'weather_code': 3, 'apparent_temperature': 4, 'is_day': 1},
+                'hourly': {'time': [start - 86400 + i * 3600 for i in range(n)], 'temperature_2m': [11 if i == 38 else 7 for i in range(n)],
+                           'weather_code': [63 if i % 24 >= 13 else 3 for i in range(n)], 'apparent_temperature': [4] * n}})
+        def search(route):
+            asked.append(route.request.url)
+            route.fulfill(headers={'Access-Control-Allow-Origin': '*'}, json={'results': [
+                {'name': 'Westminster', 'admin1': 'England', 'country': 'United Kingdom', 'latitude': 51.49905, 'longitude': -0.12885}]})
+        def server_call(route):
+            sent.append(route.request.post_data or '')
+            route.fulfill(status=503, json={'error': 'Test'})
+        page.route('https://api.open-meteo.com/**', forecast)
+        page.route('https://geocoding-api.open-meteo.com/**', search)
+        page.route('**/api.php*', server_call)
+        page.clock.install(time=datetime.datetime(2026, 1, 10, 10, 30, tzinfo=datetime.timezone.utc))
+        page.goto(url)
+        page.evaluate('''()=>{const d=new Date().setHours(0,0,0,0),h=3600000
+          contact={contactName:'Andrzej',contactPhone:'01234567890'};showContact()
+          storeConfig({id:'w',snapshot:{from:d-48*h,until:d+240*h,read:Date.now(),
+            rows:[[d+10*h,d+11*h,false,'Carer visit','Sarah'],[d+12*h,d+13*h,false,'Dentist','Bring the letter'],[d+15*h,d+16*h,false,'Lunch','']]}})}''')
+        assert not asked and page.locator('#weatherView').count() == 0
+        page.evaluate('settings()')
+        page.select_option('select#weather', index=1)
+        page.click('#save')
+        assert page.locator('#prefs').is_visible() and 'needs a town' in page.inner_text('#placeStatus')
+        page.fill('#place', 'sw1a 1aa')
+        page.click('#save')
+        assert 'Press Find' in page.inner_text('#placeStatus')
+        page.press('#place', 'Enter')
+        page.get_by_text('Choose the right place').wait_for()
+        assert 'name=SW1A&' in asked[0] and '1AA' not in asked[0].upper() and 'countryCode=GB' in asked[0], asked
+        page.click('#save')
+        page.wait_for_selector('#weatherView')
+        assert 'latitude=51.5&' in asked[1] and len(asked) == 2, asked
+        box = '#weatherView'
+        assert page.inner_text('h1 ' + box) == 'Cloudy · 8°C', page.inner_text('h1 ' + box)
+        page.evaluate('settings()')
+        assert page.evaluate("el('weather').selectedIndex") == 1 and page.input_value('#place') == 'Westminster, England, United Kingdom'
+        page.click('#save')
+        assert page.evaluate('config.weather===1 && config.place.lat===51.5')
+        for width, height in ((1024, 768), (1280, 800), (924, 412), (844, 390), (667, 375), (390, 844), (768, 1024), (744, 1133), (1133, 744), (320, 568)):
+            page.set_viewport_size({'width': width, 'height': height})
+            for mode in (1, 2, 3):
+                for size, clothing in ((1, 0), (3, 1)):
+                    page.evaluate('([weather,size,clothing])=>storeConfig({...config,weather,size,clothing})', [mode, size, clothing])
+                    page.wait_for_timeout(40)
+                    got = page.evaluate('''()=>{
+                      const b=n=>n.getBoundingClientRect(),w=document.querySelector('#weatherView'),parts=['#clock','#date','h1','main'].map(s=>document.querySelector(s))
+                      const inside=n=>{const r=document.createRange();r.selectNodeContents(n);return r.getBoundingClientRect()}
+                      const hits=(p,q)=>p.right>q.left+1&&q.right>p.left+1&&p.bottom>q.top+1&&q.bottom>p.top+1
+                      const text=w&&inside(w)
+                      return {mode:document.body.dataset.weather,text:w?.innerText,icon:b(document.querySelector('h1>svg')).width,side:innerWidth>innerHeight&&el('side').scrollHeight>el('side').clientHeight+1,plans:(main.clientHeight+el('more').offsetHeight)/innerHeight,
+                        out:w?text.right>innerWidth+1||text.left<0||(w.closest('header')&&text.bottom>b(w.closest('header')).bottom+1):false,
+                        over:w?parts.filter(p=>!p.contains(w)&&hits(inside(p),text)).map(p=>p.id||p.tagName):[],
+                        clock:hits(b(el('clock')),b(el('date'))),wide:document.body.scrollWidth>innerWidth}}''')
+                    where = (width, height, mode, size, got)
+                    if os.getenv('SHOTS'):
+                        page.screenshot(path='%s/w%d-%d-%d.png' % (os.environ['SHOTS'], width, mode, size))
+                    assert not got['out'] and not got['over'] and not got['clock'] and not got['wide'], where
+                    assert got['text'] and '8°C' in got['text'], where
+                    assert got['icon'] > 10, where
+                    assert width > height or mode == 1 or got['mode'] == '1' or got['plans'] > .27, where
+                    # Tablets always put it where it was asked for. An upright phone has no room beside the clock.
+                    assert min(width, height) < 600 or got['mode'] == ('2' if mode == 3 and width > height else str(mode)), where
+                    assert min(width, height) < 600 or mode == 1 or not clothing or 'raincoat' in got['text'], where
+                    assert not got['side'], where
+                    assert mode == 1 or width < height or got['mode'] == '2', where
+        assert len(asked) == 2, asked  # changing the look asks for nothing new
+        page.set_viewport_size({'width': 1024, 'height': 768})
+        page.evaluate('storeConfig({...config,weather:3,size:1,unit:1,clothing:1})')
+        assert '47°F' in page.inner_text(box) and 'Going out? Wear a warm raincoat' in page.inner_text(box)
+        page.evaluate('storeConfig({...config,words:1,clothing:0})')
+        assert page.inner_text(box).strip() == '47°F'
+        cases = page.evaluate('''()=>{const now=Date.now(),h=3600000,at=new Date().setMinutes(0,0,0)
+          const go=(code,codes,t=now)=>outlook({code,temp:9,feels:20,hours:codes.map((c,i)=>[at+(i+1)*h,9,c,20])},t).later
+          return [go(63,[63,3,63,3,3]),go(63,Array(12).fill(63)),go(3,Array(12).fill(3)),go(3,[3,73]),go(3,[63],now+12*h)]}''')
+        assert cases == ['Dry from 2:00 pm', 'Rain all day', 'Staying dry', 'Snow from 12:00 pm', ''], cases
+        down.append(1)
+        page.clock.run_for(35 * 60000)
+        assert len(asked) >= 3 and page.locator(box).count() == 1
+        page.clock.run_for(90 * 60000)
+        assert page.locator(box).count() == 0 and page.evaluate('!document.body.dataset.weather')
+        assert page.locator('.current, .soon').count() and page.inner_text('#time') == '12:35', page.inner_text('#time')
+        down.clear()
+        page.clock.run_for(6 * 60000)
+        page.wait_for_selector('#weatherView')
+        assert not any('51.5' in s or 'Westminster' in s for s in sent)
+        page.evaluate('reset()')
+        assert page.evaluate('!localStorage.getItem(weatherKey)') and page.locator(box).count() == 0
+        assert not errors, errors
+        print('PASS weather places, positions, outlook, failures and privacy')
     browser.close()
     server.shutdown()

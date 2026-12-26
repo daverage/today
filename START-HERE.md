@@ -38,6 +38,7 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 ## 4. Prepare the tablet
 
 - Keep it plugged in and connected to Wi-Fi.
+- Stand it sideways if you can. The plans get much more room.
 - Turn off automatic locking. On an iPad use Settings, Display & Brightness, Auto-Lock, Never. On Android set the longest screen timeout, or use Stay awake in Developer options. Do this even if Today reports an active wake lock: Home Screen apps on older iPadOS versions, reportedly before 18.4, could still go to sleep.
 - To stop someone leaving Today by accident, use Guided Access on an iPad (Settings, Accessibility) or app pinning on Android. In Guided Access, check that its own Display Auto-Lock is also set to Never.
 - Add your name in Today's settings, so the screen can say who to ask if it stops updating.

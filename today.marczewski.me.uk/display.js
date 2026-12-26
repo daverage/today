@@ -1,6 +1,6 @@
 
 const el=id=>document.getElementById(id), main=document.querySelector('main')
-let use24=false,data={},day='',last='',pastMode=0,today=[],tomorrow=[],empty='',nextChange=0,previous=0,chosenTheme=0,dimAtNight=true,signInLost=false,soonFor=15*60000
+let use24=false,data={},day='',last='',pastMode=0,today=[],tomorrow=[],empty='',nextChange=0,previous=0,chosenTheme=0,dimAtNight=true,signInLost=false,soonFor=15*60000,scale=1
 const staleAfter=3*3600000,askAfter=24*3600000
 const fmt=(d,options)=>d.toLocaleDateString('en-GB',options)
 const hour=d=>(use24?('0'+d.getHours()).slice(-2):(d.getHours()%12||12))+':'+('0'+d.getMinutes()).slice(-2)
@@ -15,6 +15,7 @@ function tick(now=new Date(),independent=false){
   layout(+now)
   layoutComplete=true
  }
+ showTurn(+now)
  previous=+now
  if(independent){clockAt=+now;clockBeat++}
 }
@@ -45,6 +46,25 @@ function groupAllDay(rows){
  for(const row of rows){text(box,'div',row.querySelector('section div').textContent);row.remove()}
  return group
 }
+// When they cannot all fit, they take turns in one row. Normally nobody can scroll, so none may stay hidden.
+const turnEvery=8000
+function takeTurns(rows){
+ const turns=text(main,'article','','turns')
+ turns.dataset.id='all';turns.dataset.count=rows.length
+ const when=text(turns,'div','All day','when'),dots=text(when,'span','','dots'),box=text(turns,'section','')
+ for(const row of rows){
+  text(dots,'i','')
+  const item=text(box,'div','','turn')
+  item.append(...row.querySelector('section').cloneNode(true).childNodes)
+ }
+ main.prepend(turns)
+ return turns
+}
+function showTurn(now){
+ const items=main.querySelectorAll('.turn'),dots=main.querySelectorAll('.dots i')
+ const shown=Math.floor(now/turnEvery)%items.length
+ items.forEach((item,i)=>{item.classList.toggle('on',i===shown);dots[i].classList.toggle('on',i===shown)})
+}
 // Leaves room for the line saying how many more there are.
 function fits(node){
  el('more').textContent='1 more today';el('more').hidden=false
@@ -52,9 +72,23 @@ function fits(node){
  el('more').hidden=true
  return ok
 }
+// The chosen size is the largest to use. Step down until what is on now and next can be read in full.
 function layout(now){
- const oldScroll=main.scrollTop
- const oldPin=main.querySelector('.pinned')?.dataset.id
+ const steps=[1.38,1.3,1.24,1.18,1.12,1.06,1,.93,.86].filter(s=>s<=scale)
+ const room=steps.map(s=>s>=Math.min(1,scale)?tryScale(s,now):-1)
+ let best=room.indexOf(3)
+ if(best<0)best=room.indexOf(2)
+ if(best<0)best=room.indexOf(1)
+ if(best<0)best=steps.findIndex(s=>tryScale(s,now)>0)
+ tryScale(steps.at(best),now,true)
+}
+function tryScale(s,now,final){
+ document.body.style.setProperty('--scale',s)
+ document.body.classList.toggle('stacked',s>1.1)
+ return arrange(now,final)
+}
+// Returns 3 if what is on now, next and the all-day row fit, 2 if only now and next do, 1 if only the first does, 0 if not even that.
+function arrange(now,final){
  nextChange=Infinity
  main.replaceChildren()
  main.style.flex=el('more').style.flex='';el('more').hidden=true
@@ -66,6 +100,7 @@ function layout(now){
    const end=Math.max(a,b)
    if(end<=now){
      done.push(row);row.classList.add('past')
+     const said=text(row,'span','Finished: ','sr');row.prepend(said)
    }else if(a>now){
      upcoming.push([row,a]);nextChange=Math.min(nextChange,a-soonFor>now?a-soonFor:a)
    }else{
@@ -90,7 +125,9 @@ function layout(now){
  const isNext=([row])=>row.classList.contains('next')
  const first=[...active,...upcoming.filter(isNext)].map(([row])=>row)
  const timed=[...first,...upcoming.filter(u=>!isNext(u)).map(([row])=>row)]
+ upcoming.filter(u=>!isNext(u)).forEach(([row])=>row.classList.add('later'))
  const group=allDay.length>2&&groupAllDay(allDay)
+ let turns=null
  main.append(...(group?[...timed,group]:[...allDay,...timed]),...done)
  if(!today.length)text(main,'div',empty).id='message'
  // Tomorrow appears once nothing timed is left today: after the last one, or from 5pm.
@@ -102,7 +139,7 @@ function layout(now){
    if(!showTomorrow)return
    const next=new Date(clock.getFullYear(),clock.getMonth(),clock.getDate()+1)
    text(main,'h3','Tomorrow, '+fmt(next,{weekday:'long'}),'tomorrow')
-   tomorrow.forEach((event,i)=>addRow(event,'t'+i,next))
+   tomorrow.forEach((event,i)=>addRow(event,'t'+i,next).classList.add('later'))
  }
  addTomorrow()
  if(pastMode===1||(pastMode===0&&overflow())){
@@ -114,28 +151,33 @@ function layout(now){
    }
  }
  const pin=first[0]
+ if(group&&overflow()){group.remove();turns=takeTurns(allDay)}
+ let level=3
  if(pin&&overflow()){
    if(!fits(first.at(-1)))main.prepend(...first)
+   level=fits(first.at(-1))?!turns||fits(turns)?3:2:fits(pin)?1:0
+   if(!final)return level
    pin.classList.add('pinned')
-   if(pin.offsetHeight>main.clientHeight*.48){
+   // Notes are shortened first. Only a very long title and notes need the compact row.
+   if(!level)pin.classList.add('brief')
+   if(!level&&!fits(pin)){
      const box=pin.querySelector('section'),label=box.firstElementChild,note=box.querySelector('p')
      const details=document.createElement('div')
      details.className='details'
      if(note)details.append(note)
      if(pin.offsetHeight>main.clientHeight*.48){
        pin.classList.add('short')
-       if(label.scrollWidth>label.clientWidth)details.prepend(label.cloneNode(true))
+       if(label.scrollWidth>label.clientWidth)details.prepend(label)
      }
      if(details.childElementCount)pin.after(details)
    }
  }
+ if(!final)return level
  main.scrollTop=0
- // Separate rows show some of them when the shared row cannot fit whole.
- if(group&&overflow()&&!fits(group))group.replaceWith(...allDay)
  if(overflow())fitRows()
- if(pin&&oldPin===pin.dataset.id)main.scrollTop=oldScroll
+ return level
 }
-// Nobody may ever scroll this list, so end on a whole row and say how many are left.
+// Unless scrolling is turned on, a touch never moves this list. End on a whole row and say how many are left.
 function fitRows(){
  el('more').hidden=false
  const top=main.getBoundingClientRect().top,limit=main.clientHeight
@@ -161,13 +203,20 @@ function countMore(){
    if(row.getBoundingClientRect().bottom<=bottom+2)continue
    if(row.dataset.id[0]==='t')next++;else now+=+(row.dataset.count||1)
  }
- el('more').textContent=[now?now+' more today':'',next?next+' more tomorrow':''].filter(Boolean).join(', ')
+ el('more').textContent=[now?now+' more today':'',next?next+' more tomorrow':''].filter(Boolean).join(', ')||(main.scrollTop>0?'\u00a0':'')
 }
-let scrollBack=0
+// Off unless chosen in settings. Someone may scroll and walk away, so what is on now always comes back.
+let scrollIdle=0
+function allowScroll(on){
+ if(!on)main.scrollTop=0
+ document.body.classList.toggle('scrolls',on)
+ if(on)main.tabIndex=0;else main.removeAttribute('tabindex')
+}
 main.addEventListener('scroll',()=>{
- countMore();clearTimeout(scrollBack)
- if(main.scrollTop>0)scrollBack=setTimeout(()=>{main.scrollTop=0},60000)
-})
+ clearTimeout(scrollIdle)
+ countMore()
+ if(main.scrollTop>0)scrollIdle=setTimeout(()=>{main.scrollTop=0},60000)
+},{passive:true})
 function staleSince(now){return data.read&&now-data.read>=staleAfter?data.read:0}
 function showStale(now){
  const since=staleSince(now),ask=signInLost||(since&&now-since>=askAfter),who=el('contactNameView').textContent
@@ -196,7 +245,7 @@ function render(now){
  el('part').textContent=partOfDay(h)
  const night=(h<6||h>=21)&&dimAtNight
  document.body.classList.toggle('night',night)
- document.body.dataset.theme=night&&chosenTheme!==3?1:chosenTheme
+ document.body.dataset.theme=night&&![3,5].includes(chosenTheme)?1:chosenTheme
  showStale(+now)
  // Going stale, or recovering, rebuilds the list just as a new day does.
  const stale=!!staleSince(+now)
@@ -221,7 +270,7 @@ function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0,soon=3){
  if(pastMode!==mode||document.body.dataset.size!==String(size))nextChange=0
  pastMode=mode
  document.body.dataset.size=size
- document.body.style.setProperty('--scale',[.86,1,1.18,1.38][size]||1)
+ scale=[.86,1,1.18,1.38][size]||1
  use24=clock24;data=snapshot;day='';tick()}
 // Only the independent timer proves the clock is running. show() also calls
 // tick on every sync, so counting those calls would mask a stalled timer.

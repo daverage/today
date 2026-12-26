@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en-GB"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://hc-ping.com">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://hc-ping.com https://api.open-meteo.com https://geocoding-api.open-meteo.com">
 <meta name="theme-color" content="#102945">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="180.png"><link rel="manifest" href="manifest.webmanifest">
@@ -25,10 +25,20 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Today","url":"https://today.marczewski.me.uk/","description":"A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your appointments.","applicationCategory":"LifestyleApplication","operatingSystem":"Any modern web browser","inLanguage":"en-GB","author":{"@type":"Person","name":"Andrzej Marczewski"}}</script>
 
 <body class="welcome">
-<div id="landing">
+<svg hidden>
+<symbol id="w-sun" viewBox="0 0 32 32"><circle cx="16" cy="16" r="6.5" fill="currentColor"/><path d="M16 2.5v3.5M16 26v3.5M2.5 16H6M26 16h3.5M6.5 6.5l2.4 2.4M23.1 23.1l2.4 2.4M6.5 25.5l2.4-2.4M23.1 8.9l2.4-2.4"/></symbol>
+<symbol id="w-moon" viewBox="0 0 32 32"><path fill="currentColor" d="M26 19.5A11.5 11.5 0 0 1 12.5 6 11.5 11.5 0 1 0 26 19.5z"/></symbol>
+<symbol id="w-part" viewBox="0 0 32 32"><path d="M11 3v2.5M3 11h2.5M5.3 5.3l1.8 1.8M16.7 5.3l-1.8 1.8M6.6 14.5A5 5 0 1 1 15.6 10"/><path fill="currentColor" d="M11 27a5 5 0 0 1 .3-10 7 7 0 0 1 13.4 1.6A4.3 4.3 0 0 1 24.5 27z"/></symbol>
+<symbol id="w-cloud" viewBox="0 0 32 32"><path fill="currentColor" d="M9 25a6 6 0 0 1 .4-12 8.500 8.500 0 0 1 16.200 2A5 5 0 0 1 25 25z"/></symbol>
+<symbol id="w-rain" viewBox="0 0 32 32"><path fill="currentColor" d="M9 18.500a5.500 5.500 0 0 1 .4-11 8 8 0 0 1 15.400 1.800A4.700 4.700 0 0 1 24.500 18.500z"/><path d="M10 23l-2 5M17 23l-2 5M24 23l-2 5"/></symbol>
+<symbol id="w-snow" viewBox="0 0 32 32"><path fill="currentColor" d="M9 18.500a5.500 5.500 0 0 1 .4-11 8 8 0 0 1 15.400 1.800A4.700 4.700 0 0 1 24.500 18.500z"/><path stroke-width="4" d="M9 23.500v0M16 23.500v0M23 23.500v0M12.500 28.500v0M19.500 28.500v0"/></symbol>
+<symbol id="w-fog" viewBox="0 0 32 32"><path d="M4 9h18M9 15h19M4 21h19M10 27h16"/></symbol>
+<symbol id="w-storm" viewBox="0 0 32 32"><path fill="currentColor" d="M9 18a5.500 5.500 0 0 1 .4-11 8 8 0 0 1 15.400 1.800A4.700 4.700 0 0 1 24.500 18z"/><path d="M17 20.500l-4 5h5l-3 5"/></symbol>
+</svg>
+<div id="landing" role="main">
 <div class="card">
 <img src="180.png" width="68" height="68" alt="">
-<h2>Today</h2>
+<h2 aria-level="1">Today</h2>
 <div id="welcomeText">A clear clock and today’s plans. Turn a tablet or spare phone into an easy-to-read display of your Google Calendar. No new account or setup keys: just sign in with Google and choose a calendar.</div>
 <div id="picker" hidden><label>Choose your calendar<select id="calendars"></select></label>
 <button id="selectCalendar">Show this calendar</button></div>
@@ -36,14 +46,14 @@
 <div id="notice" role="status"></div>
 <small>Use a trusted device. Anyone with access to this display can see its saved events. For full-screen use, add Today to your Home Screen before connecting.</small>
 <div class="about">
-<h3>How it works</h3>
+<h3 aria-level="2">How it works</h3>
 <ol>
 <li>Open this page on the device you want to use as the display. For full screen, add it to your Home Screen first.</li>
 <li>Connect Google Calendar and allow both read-only permissions.</li>
 <li>Choose one calendar. Leave the display open.</li>
 <li>Keep the device plugged in and turn off its automatic screen lock.</li>
 </ol>
-<h3>What you get</h3>
+<h3 aria-level="2">What you get</h3>
 <ul>
 <li>A large clock, the date and the time of day, such as “Tuesday morning”</li>
 <li>Today’s appointments, places and notes, with what is on now and next marked</li>
@@ -51,62 +61,97 @@
 <li>A dimmer screen at night</li>
 <li>A name, message and phone number always on screen, if you add them</li>
 <li>Optional: an email if the display stops updating, through a free Healthchecks.io account you set up</li>
+<li>Optional: the weather now and for the rest of the day</li>
 <li>Updates every 30 seconds while on screen</li>
 <li>The last saved plans if the internet drops, with a note on screen if they are getting old</li>
 <li>Large text sizes and high-contrast colours</li>
 </ul>
-<h3>We don’t keep your calendar</h3>
+<h3 aria-level="2">We don’t keep your calendar</h3>
 <ul>
 <li><strong>No copy of your calendar on our server.</strong> Events pass through it from Google to your device. There is no user database.</li>
 <li>Your plans and settings are saved only in this browser, so the display works offline.</li>
 <li>Your Google sign-in is kept in encrypted cookies in this browser.</li>
 <li>Access is read-only. Today cannot add, change or delete anything.</li>
 <li>If you want an email when the display stops, your browser checks in directly with Healthchecks.io. Your email address and check-in link never come to our server.</li>
+<li>If you turn on weather, your browser asks Open-Meteo directly. The place you choose never comes to our server.</li>
 <li>No adverts or tracking. The web host may keep ordinary server logs, such as IP addresses.</li>
 </ul>
-<h3>Set it up once</h3>
+<h3 aria-level="2">Set it up once</h3>
 <p>Your sign-in renews itself while the display is in use, so you shouldn’t have to keep logging in.</p>
 <p>You would need to connect again if you sign out, clear the browser’s data, remove Today’s access in your Google account, leave it unused for about six months, or if Google or your organisation ends the access.</p>
-<p>Once connected, tap the time five times quickly to open settings or sign out.</p>
+<p>Once connected, tap the time five times quickly to open settings or sign out. With a keyboard, press S five times quickly.</p>
 </div>
 <a href="privacy.html">Privacy and terms</a>
 </div></div>
+<div id="side">
 <header><div id="clock"><span id="time"></span><span id="period"></span></div>
 <div id="date"><div id="weekday"></div><div id="part"></div><div id="full"></div></div></header>
+<footer id="contact" hidden><div id="contactWho"><span id="contactNameView"></span> <span id="contactPhoneView"></span></div><div id="contactMessageView"></div></footer>
+</div>
+<div id="plans">
 <h1><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="6" width="26" height="23" rx="4"/><path d="M10 3v6M22 3v6M3 13h26M11 21l3.5 3.5 7-7"/></svg>Today’s plans</h1>
 <div id="stale" role="status" hidden></div>
 <main></main>
 <div id="more" hidden></div>
-<footer id="contact" hidden><div id="contactWho"><span id="contactNameView"></span> <span id="contactPhoneView"></span></div><div id="contactMessageView"></div></footer>
-<dialog id="prefs">
+</div>
+<dialog id="prefs" aria-labelledby="prefsTitle">
 <form id="form" novalidate>
-<h2>Today</h2>
-<div id="current"></div>
-<fieldset><legend>Always on screen (optional)</legend>
+<h2 id="prefsTitle">Settings</h2>
+<p>Changes apply when you save. Settings close by themselves after three minutes without a touch, and unsaved changes are lost.</p>
+<div id="groups">
+<fieldset><legend>Appointments</legend>
+<label>Text size<select id="size"><option>Compact</option><option selected>Standard</option><option>Large</option><option>Extra large</option></select></label>
+<label>Mark the next one as Soon<select id="soon"><option>Off</option><option>5 minutes before</option><option>10 minutes before</option><option>15 minutes before</option><option>30 minutes before</option><option>1 hour before</option></select></label>
+<label>Finished appointments<select id="past"><option>Hide when space is tight</option><option>Always hide</option><option>Always show, crossed out</option></select></label>
+<label>Scrolling<select id="scroll"><option>Off, touching moves nothing</option><option>On, returns to the top after a minute</option></select></label>
+</fieldset>
+<fieldset><legend>Clock and colours</legend>
+<label>Clock<select id="format"><option>12-hour</option><option>24-hour</option></select></label>
+<label>At night (9pm to 6am)<select id="night"><option>Dim the screen</option><option>Stay bright</option></select></label>
+<div class="label" id="coloursLabel">Colours</div>
+<select id="theme" hidden><option>Navy and teal</option><option>Dark</option><option>Black on white</option><option>Yellow on black</option><option>Cream and plum</option><option>Dark green</option></select><div id="swatches" role="group" aria-labelledby="coloursLabel"></div>
+</fieldset>
+<fieldset><legend>Who to ask (optional)</legend>
+<p>Always shown on the display.</p>
 <label>Your name<input type="text" id="contactName" maxlength="40" autocomplete="off"></label>
 <label>Phone number<input type="tel" id="contactPhone" maxlength="30" autocomplete="off"></label>
-<label>Message<input type="text" id="contactMessage" maxlength="100" autocomplete="off" placeholder="Ring me any time"></label>
+<label>Message<input type="text" id="contactMessage" maxlength="100" autocomplete="off" placeholder="Such as: Ring me any time"></label>
+</fieldset>
+<fieldset><legend>Weather (optional)</legend>
+<label>Show weather<select id="weather"><option>Off</option><option>Beside Today’s plans</option><option>Under the date</option><option>Under the date, or beside the clock on an upright tablet</option></select></label>
+<div id="weatherMore">
+<p>If there is not enough room under the date, it moves beside Today’s plans.</p>
+<label>Town or postcode<input type="text" id="place" maxlength="80" autocomplete="off" aria-describedby="placeStatus"></label>
+<button type="button" id="placeFind">Find</button>
+<label id="placesLabel" hidden>Choose the place<select id="places"></select></label>
+<p id="placeStatus" role="status"></p>
+<label>Temperature<select id="unit"><option>Celsius</option><option>Fahrenheit</option></select></label>
+<label>Detail<select id="words"><option>Include description</option><option>Icon and temperature only</option></select></label>
+<label>Clothing suggestions<select id="clothing"><option>Off</option><option>On</option></select></label>
+</div>
+<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com<span class="sr"> (opens in a new tab)</span></a>
 </fieldset>
 <fieldset><legend>Email if this display stops (optional)</legend>
 <p>Create a separate check for this display. Set a 10-minute period, choose the grace time and add your email there. Paste its unique ping link below. Changing calendar or account clears the link.</p>
-<a class="hc" href="https://healthchecks.io/" target="_blank" rel="noopener noreferrer">Open Healthchecks.io ↗</a>
-<label>Check-in link<input type="url" id="checkin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://hc-ping.com/…"></label>
+<a class="hc" href="https://healthchecks.io/" target="_blank" rel="noopener noreferrer">Open Healthchecks.io <span aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></a>
+<label>Check-in link<input type="url" id="checkin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://hc-ping.com/…" aria-describedby="checkinStatus"></label>
 <button type="button" id="checkinTest">Save and test link</button>
-<p id="checkinStatus" role="status"></p></fieldset>
+<p id="checkinStatus" role="status"></p>
+</fieldset>
+<fieldset><legend>Calendar and app</legend>
+<div class="label">Calendar</div>
+<div id="current"></div>
 <button type="button" id="switch">Change calendar or Google account</button>
-<label>Clock<select id="format"><option>12-hour</option><option>24-hour</option></select></label>
-<label>Appointment and note size<select id="size"><option>Compact</option><option selected>Standard</option><option>Large</option><option>Extra large</option></select></label>
-<label>Show the next appointment as soon<select id="soon"><option>Off</option><option>5 minutes before</option><option>10 minutes before</option><option>15 minutes before</option><option>30 minutes before</option><option>1 hour before</option></select></label>
-<label>Past appointments<select id="past"><option>Hide when space is tight</option><option>Always hide</option><option>Always show, crossed out</option></select></label>
-<label>Colours<select id="theme"><option>Navy and teal</option><option>Dark</option><option>Black on white</option><option>Yellow on black</option></select></label>
-<label>At night (9pm to 6am)<select id="night"><option>Dim the screen</option><option>Stay bright</option></select></label>
-<fieldset><legend>App updates · v7</legend>
+<button type="button" id="forget">Sign out and clear this display</button>
+<div class="label">App updates · v17</div>
 <label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
 <button type="button" id="updateNow" disabled>Check for updates</button>
 <p id="updateStatus" role="status">Connecting to the update service…</p>
+<p id="health"></p>
+<a href="privacy.html">Privacy and terms</a>
 </fieldset>
-<p id="status" role="status"></p><p id="health"></p>
-<div class="buttons"><button type="button" id="cancel">Close</button><button id="save">Save</button></div>
-<button type="button" id="forget">Sign out and clear this display</button><a href="privacy.html">Privacy and terms</a>
+</div>
+<div id="finish"><p id="status" role="status"></p>
+<div class="buttons"><button type="button" id="cancel">Close</button><button id="save">Save</button></div></div>
 </form></dialog>
-<script src="display.js"></script><script src="app.js"></script></html>
+<script src="display.js"></script><script src="weather.js"></script><script src="app.js"></script></html>

@@ -15,12 +15,16 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 ## What it does
 
 - Large clock, weekday, date and time of day
-- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment turns bright, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. Shows tomorrow once today is finished
+- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment gets a warm tint and an outline, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. Shows tomorrow once today is finished
+- Optional weather, with what to expect for the rest of the day, such as "Rain from 1:00 pm". It can sit beside Today's plans, under the date, or beside the clock on an upright tablet, with optional clothing suggestions
+- Text is as large as you choose, easing down only when what is on now and next would not fit
 - Dims at night
 - Keeps a name, message and phone number on screen, if added
 - Can alert you by email through Healthchecks.io if the display stops checking in
-- Today's appointments with their places and notes. Declined invitations are left out, and long notes and links are trimmed
-- One or two all-day events come first, then what is on now and next. If space is short, now and next go above them, and three or more all-day events share one row below all the appointments. When the list is too long for the screen, finished ones can be hidden, and a line says how many more there are
+- Today's appointments with their places and notes, shown for what is on now, next and all day. Declined invitations are left out, and long notes and links are trimmed
+- One or two all-day events come first, then what is on now and next. Three or more share one block. If they cannot all fit, they take turns in one row, eight seconds each
+- Nothing needs a touch, and touching moves nothing. Scrolling the plans can be turned on in settings; the list returns to the top after a minute. When the day is too full for the screen, a line says how many appointments are still to come
+- Sideways, the clock, date, weather and contact details are on the left and the plans fill the right. Upright, they are stacked. Text sizes follow the screen
 - Checks for calendar changes every 30 seconds while on screen
 - Keeps working from the last saved copy (about two weeks of events) if the connection drops, and says on screen when the plans are more than three hours old
 - Keeps the screen awake where the browser allows it
@@ -36,7 +40,7 @@ Keep the device plugged in and turn off its automatic lock. [START-HERE.md](STAR
 
 The person looking at the screen never has to press anything.
 
-**To open settings, tap the time five times quickly.** From there you can add the on-screen contact details and a check-in link, or change the clock (12 or 24 hour), text size, how early the next appointment shows as soon, what happens to past appointments, colours, the calendar or account, or sign out and clear the display. Settings close after three minutes without a touch, and unsaved changes are lost.
+**To open settings, tap the time five times quickly.** With a keyboard, press S five times quickly. From there you can add the on-screen contact details and a check-in link, or change the clock (12 or 24 hour), text size, how early the next appointment shows as soon, what happens to past appointments, scrolling, colours (six schemes, each with a small preview), weather, the calendar or account, or sign out and clear the display. Settings close after three minutes without a touch, and unsaved changes are lost.
 
 > Use a trusted device. Anyone who can see or touch the display can read its saved events. A calendar shared to hold only what should be shown works best.
 
@@ -56,6 +60,7 @@ The link belongs to this browser and calendar session. Switching accounts or cal
 
 ## Privacy
 
+- Weather, if turned on, comes straight from [Open-Meteo](https://open-meteo.com/) to the browser. The chosen place never goes to the Today server. Open-Meteo's free service is for non-commercial use.
 - Access is read-only. Today cannot change your calendar.
 - The app saves nothing about you on the server. Events pass through the server to your device and are saved only in that browser.
 - Google tokens and the chosen calendar are kept in encrypted, HttpOnly cookies, lasting up to 180 days from renewal.
@@ -72,6 +77,7 @@ Plain HTML, CSS and JavaScript with a small PHP back end. No framework, no build
 today.marczewski.me.uk/   the public web folder
   index.html, style.css   the page
   display.js              clock and appointment layout
+  weather.js              optional weather
   app.js                  settings, sync, sign-in and wake lock
   sw.js                   offline cache
   api.php                 Google sign-in and calendar reading
@@ -96,7 +102,7 @@ Put your `google-client.json` in `today-private/` on the server. **Never commit 
 
 ### Local tests
 
-For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. The test uses a temporary site and intercepts Google Calendar and Healthchecks traffic.
+For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. The test uses a temporary site and intercepts Google Calendar, Healthchecks and Open-Meteo traffic.
 
 ## Author
 

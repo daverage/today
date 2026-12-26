@@ -111,7 +111,7 @@ function readGoogle(string $url):array{
                 throw $e;
             }
             if(isset($fresh['refresh_token']))$session['refresh']=$fresh['refresh_token'];
-            put('auth',$session,180*86400);
+            put('auth',$session,isset($session['calendar'])?180*86400:900);
             access($fresh,$session['id']);$a=get('access');
         }
         try{return google($url,[CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$a['token']]]);}

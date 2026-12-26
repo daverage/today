@@ -1,77 +1,211 @@
-
 *{box-sizing:border-box}
-body{--near:#ffd15b;--near-ink:#102945;--ink:#102945;--paper:#fff;--banner:#102945;--clock:#fff;--accent:#ffd15b;--strip:#e1f3ee;--heading:#00554f;--when:#00665e;--note:#324760;--past:#536574;--line:#c7d5db;--scale:1;--base:3.5vw;
- margin:0;color:var(--ink);background:var(--paper);font:700 calc(var(--base) * var(--scale)) Arial,sans-serif;overflow:hidden;height:100vh;display:flex;flex-direction:column;user-select:none;-webkit-text-size-adjust:100%}
-body[data-theme="1"]{--near:#ffe083;--near-ink:#101e30;--ink:#fff;--paper:#101e30;--banner:#071426;--accent:#ffe083;--strip:#214153;--heading:#fff;--when:#8de8da;--note:#e2ebf7;--past:#aab9c8;--line:#425468}
-body[data-theme="2"]{--near:#fff;--near-ink:#000;--ink:#000;--banner:#fff;--clock:#000;--accent:#000;--strip:#000;--heading:#fff;--when:#000;--note:#000;--past:#444;--line:#000}
-body[data-theme="3"]{--near:#000;--near-ink:#ffed64;--ink:#ffed64;--paper:#000;--banner:#000;--clock:#ffed64;--accent:#ffed64;--strip:#ffed64;--heading:#000;--when:#ffed64;--note:#ffed64;--past:#d1c36a;--line:#ffed64}
-header{background:var(--banner);color:var(--clock);display:flex;flex:none;height:34vh;align-items:center;padding:0 4vw}
-#clock{width:47vw;display:flex;align-items:baseline;white-space:nowrap}
-#time{font-size:15vw;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
-#period{font-size:5vw;margin-left:1.5vw;color:var(--accent)}
+[hidden]{display:none!important}
+/* Colours. --near is kept for an appointment about to start. */
+body,[data-theme="0"]{--near:#fff4d9;--near-ink:#102945;--near-line:#c98a00;--ink:#102945;--paper:#fff;--banner:#102945;--clock:#fff;--accent:#ffd15b;--when:#00665e;--note:#324760;--past:#536574;--line:#c7d5db}
+body{--scale:1}
+[data-theme="1"]{--clock:#fff;--near:#37352f;--near-ink:#fff0c4;--near-line:#d9b45c;--ink:#fff;--paper:#101e30;--banner:#071426;--accent:#ffe083;--when:#8de8da;--note:#e2ebf7;--past:#aab9c8;--line:#425468}
+[data-theme="2"]{--paper:#fff;--near:#fff;--near-ink:#000;--near-line:#000;--ink:#000;--banner:#fff;--clock:#000;--accent:#000;--when:#000;--note:#000;--past:#444;--line:#000}
+[data-theme="3"]{--near:#000;--near-ink:#ffed64;--near-line:#ffed64;--ink:#ffed64;--paper:#000;--banner:#000;--clock:#ffed64;--accent:#ffed64;--when:#ffed64;--note:#ffed64;--past:#d1c36a;--line:#ffed64}
+[data-theme="4"]{--near:#ffe6c9;--near-ink:#3a1f33;--near-line:#b86a1c;--ink:#3a1f33;--paper:#fbf6ec;--banner:#4a2341;--clock:#fff;--accent:#ffd9a0;--when:#7a2a5e;--note:#573f50;--past:#6d5866;--line:#dccfc4}
+[data-theme="5"]{--near:#35382a;--near-ink:#fff0c4;--near-line:#d9b45c;--ink:#fff;--paper:#12261e;--banner:#0a1a13;--clock:#fff;--accent:#f3d98b;--when:#a5dba0;--note:#e0eee2;--past:#a3b8aa;--line:#3d5a4b}
+
+/* Sizes. Each orientation sets these once, from the space its parts really have.
+   --base is the plans' text at Standard. display.js sets --scale from the chosen size, or less if plans would not fit. */
+body{--pad:5vw;--base:min(6vw,3.5vh);--time:min(28vw,17vh);--day:min(9vw,5.6vh);--part:var(--day);--full:min(7vw,4.4vh);--info:min(5.4vw,2.9vh)}
+@media(orientation:landscape){
+ body{--pad:2.5vw;--base:min(3.3vw,6vh);--time:min(13vw,29vh);--day:min(6.8vw,13vh);--part:min(4.6vw,8.5vh);--full:min(4vw,8vh);--info:min(3vw,6vh)}
+}
+
+/* Upright: clock, weather, plans, contact, from top to bottom. Sideways: plans on the right, everything else on the left. */
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;color:var(--ink);background:var(--paper);
+ font:700 var(--base)/1.15 Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+#side{display:contents;color:var(--clock)}
+#side>*{flex:none;background:var(--banner);color:var(--clock);padding-left:var(--pad);padding-right:var(--pad)}
+#plans{order:1;flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;font-size:calc(var(--base)*var(--scale))}
+#contact{order:2}
+@media(orientation:landscape){
+ body{flex-direction:row}
+ #side{display:flex;flex-direction:column;flex:none;width:44vw;overflow:hidden;background:var(--banner);border-right:.2vw solid var(--line)}
+ #side header{margin:auto 0}
+ .anchored #side header{margin:0 0 auto}
+}
+
+/* Clock and date */
+header{padding-top:2vh;padding-bottom:2vh;text-align:center}
+#clock{display:flex;align-items:baseline;justify-content:center;white-space:nowrap;-webkit-touch-callout:none}
+#time{font-size:var(--time);line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+#period{font-size:calc(var(--time)*.36);margin-left:.3em;color:var(--accent)}
 #period:empty{display:none}
-#date{padding-left:4vw;border-left:.22vw solid currentColor;line-height:1.15}
-#weekday{font-size:5.8vw;color:var(--accent);letter-spacing:-.025em}
-#full{font-size:3.7vw;margin-top:1vh;white-space:nowrap}
-h1{margin:0;padding:0 4vw;display:flex;align-items:center;flex:none;height:10vh;font-size:3.3vw;background:var(--strip);color:var(--heading)}
-svg{width:1em;margin-right:.45em}
-main{flex:1;min-height:0;overflow-y:auto;padding:0 4vw}
-article{display:flex;align-items:flex-start;padding:2vh 0;border-bottom:.18vw solid var(--line);line-height:1.12}
-.past .when,.past section div,.past p{color:var(--past)}
-/* Understood by look, not labels: finished is faded and crossed out, now is the only solid block. */
-.past .when,.past section div,.past p{text-decoration:line-through;text-decoration-thickness:.09em}
+#weekday,#part{display:inline-block;color:var(--accent);letter-spacing:-.02em}
+#weekday{font-size:var(--day);margin-right:.22em}
+#part{font-size:var(--part)}
+#full{font-size:var(--full);margin-top:.15em;white-space:nowrap}
+@media(orientation:landscape){
+ header{padding-top:3vh;text-align:left}
+ #clock{justify-content:flex-start}
+ #weekday,#part{display:block;margin:0}
+ #date{margin-top:.2em}
+}
+
+/* Weather. Never uses the --near colours. */
+#weatherView{display:flex;align-items:center;flex-wrap:wrap;font-size:var(--info);gap:.15em .5em}
+#weatherView svg{flex:none;width:1.6em;height:1.6em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#side>#weatherView{padding-top:1.4vh;padding-bottom:1.4vh;border-top:1px solid var(--line)}
+h1 #weatherView{margin-left:auto;padding-left:1em;font-size:1em;flex-wrap:nowrap}
+h1 #weatherView svg{width:1.2em;height:1.2em}
+@media(orientation:landscape){
+ #side>#weatherView .temp,#side>#weatherView .words{font-size:1.25em}
+ #side>#weatherView svg{width:2em;height:2em}
+ #side>#weatherView .later,#side>#weatherView .wear{flex-basis:100%}
+}
+/* A phone on its side: the clock and date give up a little so that the weather fits under them. */
+@media(orientation:landscape) and (max-height:500px){
+ body[data-weather="2"]{--time:min(12vw,24vh);--day:min(6vw,11.5vh);--part:min(4.2vw,8vh);--full:min(3.8vw,7.6vh);--info:min(2.5vw,5.2vh)}
+ body[data-weather="2"] #side header{padding-top:2vh;padding-bottom:1vh}
+ body[data-weather="2"] #contact{padding-top:1.2vh;padding-bottom:1.2vh}
+ #side>#weatherView{row-gap:0;padding-top:1vh;padding-bottom:1vh}
+ #side>#weatherView svg{width:1.6em;height:1.6em}
+}
+/* Position 3, upright tablets only: beside the clock. */
+body[data-weather="3"] header{display:grid;grid-template-columns:56% 1fr;align-items:center;text-align:left;
+ --time:min(16vw,12vh);--day:min(5vw,4.2vh);--part:var(--day);--full:min(5vw,3.8vh)}
+body[data-weather="3"] #clock{justify-content:flex-start}
+body[data-weather="3"] #date{grid-row:2;white-space:nowrap}
+header #weatherView{grid-column:2;grid-row:1/3;padding-left:3vw;border-left:.2vw solid var(--line);font-size:min(3.8vw,2.8vh)}
+header #weatherView svg{width:3em;height:3em}
+header #weatherView .temp{font-size:2.2em}
+header #weatherView .words,header #weatherView .later,header #weatherView .wear{flex-basis:100%}
+
+/* Who to ask */
+#contact{padding-top:1.2vh;padding-bottom:1.2vh;text-align:center;font-size:var(--info);overflow-wrap:anywhere;border-top:1px solid var(--line)}
+#contactPhoneView{white-space:nowrap;margin-left:.3em;color:var(--accent);font-size:1.15em}
+#contactMessageView{font-size:.85em}
+#contactMessageView:empty{display:none}
+@media(orientation:landscape){#contact{padding-top:2vh;padding-bottom:2vh;text-align:left}}
+
+/* Plans */
+h1{flex:none;display:flex;align-items:center;margin:0;padding:.55em var(--pad) .35em;font-size:calc(var(--base)*.9);color:var(--when);white-space:nowrap}
+h1>*{flex:none}
+h1>svg{width:1em;height:1em;margin-right:.4em}
+main{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad)}
+article{display:flex;align-items:baseline;padding:.5em 0;border-bottom:1px solid var(--line)}
 article:last-child{border:0}
-.when{color:var(--when);width:5.5em;flex:none;white-space:nowrap}
-section{overflow-wrap:anywhere;min-width:0}
-p{font-size:.78em;margin:.22em 0 0;white-space:pre-line;line-height:1.17;color:var(--note)}
-#message{padding:6vh 0}
-@media(min-aspect-ratio:17/10){article{padding:1.35vh 0}body{--base:6.1vh}#time{font-size:26vh}h1{font-size:6.5vh}}
-@media(orientation:portrait){
- body{--base:6.2vw}
- header{height:auto;flex-direction:column;justify-content:center;padding:2.3vh 0;line-height:1}
- #clock{width:auto;justify-content:center}
- #time{font-size:29vw}
- #period{font-size:9vw;margin-left:3vw}
- #date{border:none;padding:0;text-align:center}
- #weekday{font-size:11vw}
- #full{font-size:7vw;margin-top:.35vh}
- h1{height:auto;font-size:6.1vw;padding:2.2vw 5vw}
- main{padding:0 5vw}
- article{padding:3.6vw 0;border-width:.35vw}
- .when{width:5.3em;font-size:.92em}
- p{font-size:.84em}
- body[data-size="2"] article,body[data-size="3"] article{flex-direction:column}
- body[data-size="2"] .when,body[data-size="3"] .when{margin-bottom:.18em;width:auto;font-size:.82em}
- section{max-width:100%}
-}
-@media(orientation:portrait) and (min-aspect-ratio:2/3){
- #time{font-size:22vh}#period{font-size:7vh}#weekday{font-size:8vh}#full{font-size:5.3vh}
- body{--base:4.8vh}article{padding:1.7vh 0}h1{font-size:4.7vh;padding:1.6vh 5vw}
-}
-dialog{color:#102945;background:white;border:none;border-radius:20px;width:min(92vw,470px);max-height:92vh;padding:22px;font:18px/1.35 Arial,sans-serif}
+.when{flex:none;width:5em;color:var(--when);white-space:nowrap}
+section{flex:1;min-width:0;overflow-wrap:break-word}
+section p,.details p{margin:.15em 0 0;font-size:.8em;color:var(--note);white-space:pre-line;overflow-wrap:anywhere;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.until{display:block;margin-top:.15em;font-size:.62em}
+/* Large text puts the time above the title, so that words are not squeezed. */
+.stacked article{flex-direction:column;align-items:stretch}
+.stacked .when{width:auto;font-size:.8em}
+.stacked .until{display:inline;margin-left:.5em;font-size:.8em}
+
+/* Understood by look, not labels. Now is the only solid block. Next is tinted. About to start has a warm tint and an outline. */
+article.current,article.soon,.current+.details,.soon+.details{border:0;margin:0 calc(var(--pad)*-1);padding-left:var(--pad);padding-right:var(--pad)}
+.current section>div,.soon section>div{font-size:1.15em}
+article.current,.current+.details{background:var(--when);color:var(--paper)}
+article.soon,.soon+.details{background:var(--paper);background:color-mix(in srgb,var(--when) 14%,var(--paper));box-shadow:inset .25em 0 var(--when)}
+article.near,.near+.details{background:var(--near);color:var(--near-ink);box-shadow:inset 0 0 0 .13em var(--near-line)}
+/* Two at once stay two blocks, with a clear gap. */
+.current+.current,.current+.details+.current,.near+.near,.near+.details+.near,.soon+.soon,.soon+.details+.soon{margin-top:.35em}
+.current .when,.current p,.current+.details p{color:var(--paper)}
+.near .when,.near p,.near+.details p{color:var(--near-ink)}
+/* Notes wait until they matter: on what is now, next or all day. */
+.later p,.past p{display:none}
+/* Finished is small, faded and crossed out, on one line. */
+.stacked article.past,article.past{flex-direction:row;align-items:baseline;padding:.35em 0;font-size:.78em}
+.stacked .past .when,.past .when{width:6.4em;font-size:1em}
+.past .when,.past section div{color:var(--past);text-decoration:line-through;text-decoration-thickness:.09em}
+/* Three or more all-day events share one row. */
+.group section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5em),1fr));gap:.2em 1em}
+/* If they cannot all fit, they take turns with a gentle fade. The row keeps the height of the tallest. */
+.turns section{display:grid}
+.turn{grid-area:1/1;opacity:0;transition:opacity .8s}
+.turn.on{opacity:1}
+.dots{display:flex;gap:.35em;margin-top:.35em}
+.dots i{width:.32em;height:.32em;border-radius:50%;background:currentColor;opacity:.3}
+.dots i.on{opacity:1}
+.stacked .dots{display:inline-flex;margin:0 0 0 .7em;vertical-align:middle}
+/* A very long title and notes. */
+.brief section p{-webkit-line-clamp:2}
+.stacked article.short,article.short{flex-direction:row;align-items:baseline;padding-top:.3em;padding-bottom:.1em}
+.short .when{width:auto;margin-right:.6em}
+.short .until{display:inline;margin-left:.4em}
+.short section div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.details{padding-bottom:.4em}
+.details div{overflow-wrap:anywhere}
+
+h3.tomorrow{margin:.5em 0 0;padding:.4em 0 .2em;border-top:.12em solid var(--when);font-size:.9em;color:var(--when)}
+#message{padding:1em 0}
+#stale,#more{flex:none;padding:.5em var(--pad);font-size:.75em}
+#stale{border-bottom:1px solid var(--line)}
+#more{color:var(--when)}
+/* A touch must never move anything. */
+main,header,#clock,h1,#more,#stale,#contact,#weatherView{touch-action:none}
+/* Unless scrolling is turned on in settings. The scroll bar is hidden so that it never changes the width. */
+.scrolls main{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none}
+.scrolls main::-webkit-scrollbar{display:none}
+body.night::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);pointer-events:none;z-index:5}
+
+/* Read aloud, not shown */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:3px solid #0b57d0;outline-offset:3px}
+#landing :focus-visible{outline-color:#fff}
+@media(prefers-reduced-motion:reduce){.turn{transition:none}}
+
+/* Settings */
+dialog{color:#102945;background:white;border:none;border-radius:20px;width:min(94vw,900px);max-width:none;max-height:92vh;max-height:92dvh;padding:22px 22px 0;overflow:auto;overscroll-behavior:contain;scroll-padding:16px 0 110px;font:18px/1.35 Arial,sans-serif;-webkit-user-select:text;user-select:text}
 dialog::backdrop{background:#041629ba}
 h2{margin:0 0 10px}
-label{display:block;margin-top:13px;font-weight:bold}
-input,select,button{display:block;font:inherit;font-size:17px;background:white;color:inherit;border:1px solid #708395;border-radius:9px;padding:10px;width:100%;margin-top:4px}
-.buttons{display:flex;gap:12px;margin-top:12px}
-#save{background:#00665e;color:white;font-weight:700}
-#forget{border:none;color:#903222;font-size:15px;margin-top:12px}
-[hidden]{display:none!important}
-dialog p{color:#264759;font-size:16px;margin-top:10px}
-#clock{touch-action:manipulation;-webkit-user-select:none;-webkit-touch-callout:none}
-body{-webkit-user-select:none}
+label,.label{display:block;margin-top:14px;font-weight:bold}
+input,select,button{display:block;font:inherit;font-weight:400;font-size:17px;background:white;color:inherit;border:1px solid #708395;border-radius:9px;padding:10px;width:100%;min-height:44px;margin-top:5px}
+input::placeholder{color:#66737f}
 input{-webkit-user-select:text;user-select:text}
-main{overflow-anchor:none}
-article.pinned{position:sticky;top:0;z-index:1;background:var(--paper);border-bottom:solid .22em var(--when)}
-article.pinned.short{flex-direction:row;align-items:baseline;padding:.24em 0;font-size:.88em}
-article.pinned.short .when{width:auto;min-width:5.5em;margin:0 .6em 0 0;font-size:1em}
-article.pinned.short section{flex:1;min-width:0}
-.short section div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.details{padding:.3em 0 .45em;border-bottom:1px solid var(--line)}
-.details div{overflow-wrap:anywhere}
-.details p{overflow-wrap:anywhere}
+#groups{display:grid;gap:16px;margin-top:16px}
+@media(min-width:760px){#groups{grid-template-columns:1fr 1fr}}
+fieldset{min-width:0;margin:0;border:1px solid #c7d5db;border-radius:12px;padding:0 16px 16px}
+legend{padding:0 6px;margin-left:-6px;font-size:20px;font-weight:bold;color:#00554f}
+dialog p{margin:10px 0 0;color:#264759;font-size:16px;line-height:1.35;white-space:pre-line}
+dialog p:empty{display:none}
+dialog button{margin-top:10px}
+dialog a{display:block;margin-top:10px;padding:10px 0;text-align:center;font-size:16px;color:#00554f}
+dialog .hc{font-size:17px;font-weight:bold;background:#e1f3ee;border-radius:9px}
+label.auto{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:5px;font-size:17px;font-weight:400}
+#autoReload{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:#00665e}
+#current{overflow-wrap:anywhere;margin-top:5px}
+#forget{border-color:#903222;color:#903222}
+/* Save is always in reach. */
+#finish{position:sticky;bottom:0;z-index:1;margin:16px -22px 0;padding:12px 22px 16px;background:white;border-top:1px solid #c7d5db}
+#finish p{margin:0 0 10px;font-size:15px}
+.buttons{display:flex;gap:12px}
+.buttons button{margin:0}
+#save{background:#00665e;border-color:#00665e;color:white;font-weight:700}
+@media(max-height:500px) and (min-width:600px){
+ #finish{display:flex;align-items:center;gap:16px;padding-top:8px;padding-bottom:8px}
+ #finish p{flex:1;margin:0}
+ #finish .buttons{flex:1.4}
+}
+.card label{margin-top:16px}
+
+/* Colour schemes: a small picture of the display in each one */
+#swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:6px}
+#swatches button{display:flex;flex-direction:column;align-items:center;margin:0;padding:6px;font-size:15px;line-height:1.2;text-align:center}
+#swatches button[aria-pressed=true]{border-color:#00665e;box-shadow:0 0 0 3px #00665e;font-weight:bold}
+.mini{display:flex;width:100%;height:92px;margin-bottom:6px;border:1px solid #708395;border-radius:5px;overflow:hidden;text-align:left;font:700 9px/1.2 Arial,sans-serif;color:var(--ink);background:var(--paper)}
+.mini>span{flex:1;min-width:0}
+.mini>span:first-child{flex:none;width:46%;padding:7px 5px;color:var(--clock);background:var(--banner);border-right:1px solid var(--line)}
+.mini b,.mini i{display:block;font-style:normal;white-space:nowrap}
+.mini b{font-size:19px;line-height:1;letter-spacing:-.05em}
+.mini i{margin-top:4px;font-size:9px;color:var(--accent)}
+.mini>span+span i{margin:0;padding:4px 6px;font-size:10px;color:var(--ink)}
+.mini i.mini-now{background:var(--when);color:var(--paper)!important;padding:8px 6px!important}
+.mini i.mini-near{background:var(--near);color:var(--near-ink)!important;box-shadow:inset 0 0 0 2px var(--near-line)}
+.mini i.mini-past{color:var(--past)!important;text-decoration:line-through}
+
+/* First visit */
+.welcome{display:block}
+.welcome #side,.welcome #plans,.welcome.night::after{display:none}
 #landing{display:none}
-.welcome header,.welcome main,.welcome h1{display:none}
 .welcome #landing{display:block;overflow:auto;height:100%;background:#102945;color:white;padding:5vh 6vw;font:400 19px/1.48 Arial,sans-serif}
 .card{max-width:490px;margin:0 auto}
 .card img{margin-left:-9px}
@@ -83,50 +217,9 @@ article.pinned.short section{flex:1;min-width:0}
 .card #notice{color:#ffdf91}
 .card button:disabled{opacity:.7}
 .card #picker:not([hidden])~#connect{background:transparent;border:1px solid #93aabd;color:white;font-size:16px}
-#current{overflow-wrap:anywhere;margin:8px 0}
-dialog a{display:block;text-align:center;font-size:15px;color:#00554f;margin-top:10px}
 .about{margin-top:30px;border-top:1px solid #35526f}
 .about h3{font-size:22px;line-height:1.25;margin:26px 0 8px;color:#ffd15b}
 .about ul,.about ol{margin:0;padding-left:1.25em}
 .about li{margin:6px 0}
 .about p{font-size:inherit;white-space:normal;line-height:inherit;color:inherit;margin:0 0 10px}
 .about+a{display:inline-block;margin:18px 0 30px}
-#part{font-size:4.2vw;color:var(--accent)}
-h3.tomorrow{margin:0 -4vw;padding:1.6vh 4vw;background:var(--strip);color:var(--heading);font-size:1em}
-body.night::after{content:'';position:fixed;inset:0;background:rgba(0,0,0,.45);pointer-events:none;z-index:5}
-.welcome.night::after{display:none}
-@media(min-aspect-ratio:17/10){#part{font-size:6.6vh}#weekday{font-size:9vh}#full{font-size:6vh}}
-@media(orientation:portrait){#part{font-size:7.5vw}h3.tomorrow{margin:0 -5vw;padding:2.2vw 5vw}}
-@media(orientation:portrait) and (min-aspect-ratio:2/3){#part{font-size:5.5vh}}
-fieldset{margin:14px 0 0;border:1px solid #c7d5db;border-radius:12px;padding:4px 12px 8px}
-legend{font-weight:bold}
-.card label{margin-top:16px}
-#contact{flex:none;background:var(--banner);color:var(--clock);text-align:center;padding:1.2vh 4vw;line-height:1.2;font-size:.85em;overflow-wrap:anywhere;border-top:.18vw solid var(--line)}
-#contactPhoneView{white-space:nowrap;margin-left:.4em;color:var(--accent)}
-#contactMessageView{font-size:.8em}
-#contactMessageView:empty{display:none}
-.welcome #contact{display:none}
-dialog .hc{font-size:17px;font-weight:bold;padding:10px;background:#e1f3ee;border-radius:9px}
-label.auto{display:flex;align-items:center;gap:10px;font-size:17px;margin-bottom:12px}
-#autoReload{width:22px;height:22px;flex:none;margin:0;accent-color:#00665e}
-section p,.details p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-#stale,#more{padding:1.2vh 4vw;font-size:.75em;line-height:1.2}
-#stale{flex:none;color:var(--ink);border-bottom:.18vw solid var(--line)}
-#more{flex:none;display:flex;align-items:center;background:var(--strip);color:var(--heading)}
-@media(orientation:portrait){#stale,#more{padding-left:5vw;padding-right:5vw}}
-.welcome #stale,.welcome #more{display:none}
-article.current,article.soon,.current+.details,.soon+.details{border:0;margin:0 -4vw;padding-left:4vw;padding-right:4vw}
-article.current,.current+.details{background:var(--when);color:var(--paper)}
-article.soon,.soon+.details{background:var(--paper);background:color-mix(in srgb,var(--when) 16%,var(--paper));box-shadow:inset 1.6vw 0 var(--when)}
-article.current,article.soon{font-size:1.15em}
-article.current.short,article.soon.short{font-size:1em;padding-left:4vw;padding-right:4vw}
-.current .when,.current p,.current+.details p{color:var(--paper)}
-.until{display:block;font-size:.62em;margin-top:.2em}
-.short .until{display:inline;margin-left:.4em}
-@media(orientation:portrait){article.current,article.soon,article.current.short,article.soon.short,.current+.details,.soon+.details{margin:0 -5vw;padding-left:5vw;padding-right:5vw}}
-/* Finished plans stay small and on one line, leaving the room to what is still to come. */
-body article.past{flex-direction:row;align-items:baseline;font-size:.78em;padding:1vh 0}
-body .past .when{width:5.5em;margin:0;font-size:1em}
-article.near,.near+.details{background:var(--near);color:var(--near-ink);box-shadow:inset 0 0 0 .15em var(--near-ink)}
-.near .when,.near p,.near+.details p{color:var(--near-ink)}
-.group section{flex:1;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9em),1fr));gap:.3em 1em}
