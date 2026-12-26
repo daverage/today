@@ -1,6 +1,6 @@
 
 const el=id=>document.getElementById(id), main=document.querySelector('main')
-let use24=false,data={},day='',last='',pastMode=0,today=[],nextChange=0,previous=0
+let use24=false,data={},day='',last='',pastMode=0,today=[],tomorrow=[],empty='',nextChange=0,previous=0,chosenTheme=0,dimAtNight=true
 const fmt=(d,options)=>d.toLocaleDateString('en-GB',options)
 const hour=d=>(use24?('0'+d.getHours()).slice(-2):(d.getHours()%12||12))+':'+('0'+d.getMinutes()).slice(-2)
 const period=d=>use24?'':d.getHours()<12?'am':'pm'
@@ -12,37 +12,65 @@ function tick(now=new Date()){
  if(changed||+now>=nextChange||+now<previous)layout(+now)
  previous=+now
 }
-function layout(now){
- const oldScroll=main.scrollTop
- const oldPin=main.querySelector('.pinned')?.dataset.id
- nextChange=Infinity
- if(!today.length)return
- main.replaceChildren()
- const done=[],active=[],upcoming=[]
- for(const [i,[a,b,all,title,note]] of today.entries()){
+function addRow([a,b,all,title,note],i,base){
    const row=text(main,'article',''),t=new Date(a)
-   row.dataset.id=String(i)+':'+a
-   const before=t.toDateString()!==new Date(now).toDateString()
+   row.dataset.id=i+':'+a
+   const before=!all&&t.toDateString()!==base.toDateString()
    text(row,'div',all?'All day':before?'Continues':hour(t)+(use24?'':' '+period(t)),'when')
    const box=text(row,'section','')
    text(box,'div',title||'Appointment')
    if(note)text(box,'p',note)
+   return row
+}
+function mark(row,label,cls){
+ row.classList.add(cls);text(row.querySelector('.when'),'span',label,'tag')
+}
+function layout(now){
+ const oldScroll=main.scrollTop
+ const oldPin=main.querySelector('.pinned')?.dataset.id
+ nextChange=Infinity
+ main.replaceChildren()
+ const done=[],active=[],upcoming=[],clock=new Date(now)
+ for(const [i,event] of today.entries()){
+   const [a,b,all]=event
+   const row=addRow(event,i,clock)
    if(all)continue
    const end=Math.max(a,b)
    if(end<=now){
      done.push(row);row.classList.add('past')
    }else if(a>now){
-     upcoming.push(row);nextChange=Math.min(nextChange,a)
+     upcoming.push([row,a]);nextChange=Math.min(nextChange,a)
    }else{
      active.push(row);nextChange=Math.min(nextChange,end)
    }
  }
+ active.forEach(row=>mark(row,'Now','current'))
+ if(upcoming.length){
+   const first=upcoming[0][1]
+   upcoming.filter(([,a])=>a===first).forEach(([row])=>mark(row,'Next','next'))
+ }
+ if(!today.length)text(main,'div',empty).id='message'
+ // Tomorrow appears once nothing timed is left today: after the last one, or from 5pm.
+ const evening=+new Date(clock.getFullYear(),clock.getMonth(),clock.getDate(),17)
+ if(now<evening)nextChange=Math.min(nextChange,evening)
+ const showTomorrow=!active.length&&!upcoming.length&&(done.length>0||now>=evening)&&tomorrow.length>0
  const overflow=()=>main.scrollHeight>main.clientHeight+1
+ const addTomorrow=()=>{
+   if(!showTomorrow)return
+   const next=new Date(clock.getFullYear(),clock.getMonth(),clock.getDate()+1)
+   text(main,'h3','Tomorrow, '+fmt(next,{weekday:'long'}),'tomorrow')
+   tomorrow.forEach((event,i)=>addRow(event,'t'+i,next))
+ }
+ addTomorrow()
  if(pastMode===1||(pastMode===0&&overflow())){
    done.forEach(row=>row.hidden=true)
-   if(done.length===today.length)text(main,'div','No more plans for today').id='message'
+   if(done.length&&done.length===today.length){
+     const line=document.createElement('div')
+     line.id='message';line.textContent='No more plans for today'
+     main.prepend(line)
+   }
  }
- const pin=upcoming[0]||active[0]
+ const pin=upcoming[0]?.[0]||active[0]
  if(pin&&overflow()){
    main.prepend(pin)
    pin.classList.add('pinned')
@@ -60,30 +88,38 @@ function layout(now){
    main.scrollTop=oldPin===pin.dataset.id?oldScroll:0
  }else main.scrollTop=0
 }
+function eventsOn(y,m,d){
+ const start=+new Date(y,m,d),end=+new Date(y,m,d+1),utc=Date.UTC(y,m,d)
+ return (data.rows||[]).filter(([a,b,all])=>{
+  const lo=all?utc:start, hi=all?utc+86400000:end
+  return a<hi && Math.max(a+1,b)>lo
+ }).sort((a,b)=>Number(b[2])-Number(a[2])||a[0]-b[0])
+}
+function partOfDay(h){return h<6||h>=21?'night time':h<12?'morning':h<18?'afternoon':'evening'}
 function render(now){
  el('time').textContent=hour(now);el('period').textContent=period(now)
+ const part=partOfDay(now.getHours())
+ el('part').textContent=part
+ const night=part==='night time'&&dimAtNight
+ document.body.classList.toggle('night',night)
+ document.body.dataset.theme=night&&chosenTheme!==3?1:chosenTheme
  let key=now.toDateString()+now.getTimezoneOffset()
  if(day===key)return
  day=key
  el('weekday').textContent=fmt(now,{weekday:'long'})
  el('full').textContent=fmt(now,{day:'numeric',month:'long',year:'numeric'})
- let y=now.getFullYear(),m=now.getMonth(),d=now.getDate()
- let start=+new Date(y,m,d),end=+new Date(y,m,d+1),utc=Date.UTC(y,m,d)
- const rows=(data.rows||[]).filter(([a,b,all])=>{
- let lo=all?utc:start, hi=all?utc+86400000:end
- return a<hi && Math.max(a+1,b)>lo
- }).sort((a,b)=>Number(b[2])-Number(a[2])||a[0]-b[0])
- let empty=!data.rows?'Waiting for calendar':start<data.from||start>=data.until?'Calendar unavailable':'No plans for today'
- let state=JSON.stringify([key,use24,rows,rows.length?'':empty])
+ const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),start=+new Date(y,m,d)
+ const rows=eventsOn(y,m,d),next=eventsOn(y,m,d+1)
+ const none=!data.rows?'Waiting for calendar':start<data.from||start>=data.until?'Calendar unavailable':'No plans for today'
+ const state=JSON.stringify([key,use24,rows,next,rows.length?'':none])
  if(state===last)return
- today=rows;last=state;main.replaceChildren();main.scrollTop=0
- if(!rows.length)text(main,'div',empty).id='message'
+ today=rows;tomorrow=next;empty=none;last=state;main.replaceChildren();main.scrollTop=0
  return true
 }
-function show(snapshot,clock24=false,size=1,theme=0,mode=0){
+function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0){
+ chosenTheme=theme;dimAtNight=night!==1
  if(pastMode!==mode||document.body.dataset.size!==String(size))nextChange=0
  pastMode=mode
- document.body.dataset.theme=theme
  document.body.dataset.size=size
  document.body.style.setProperty('--scale',[.86,1,1.18,1.38][size]||1)
  use24=clock24;data=snapshot;day='';tick()}

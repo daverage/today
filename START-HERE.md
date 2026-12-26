@@ -22,7 +22,8 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 ## 2. Upload
 
 - Back up the current release privately. Extract locally. Use SFTP, FTPS or your host's secure file manager. Do not put the ZIP in public_html.
-- Place google-client.json inside the existing today-private folder. Ensure PHP can read it and other hosting users cannot. The app needs no database or writable token directory.
+- Place google-client.json inside the existing today-private folder. Ensure PHP can read it and other hosting users cannot. The app needs no database. Email alerts need today-private to be writable by PHP.
+- For email alerts, also upload alerts-lib.php and watch.php into today-private, and run `php /full/path/to/today-private/watch.php` from cron every 15 minutes. Check that PHP mail() delivers, and set up SPF and DKIM for the sending domain.
 - Upload the contents of today.marczewski.me.uk into the matching existing public folder. Include .htaccess on Apache or LiteSpeed if permitted, or set equivalent headers via the host. Upload sw.js last. Do not nest the folders. Ensure index.html is the default and PHP runs on the server.
 - Serve over HTTPS only. Disable CDN caching of PHP, query-string logging for callback.php where possible, analytics, third-party scripts and script rewriting on this subdomain. Never log request cookies or token payloads. Preserve POST Origin, X-Today and X-Display headers. Apply reasonable traffic limits at the hosting layer. Purge stale site files from the CDN. Reload existing displays online.
 - The old private files are ignored. Retire the old service account grant and keys once no other installation uses them. Do not replace the new api.php with the v1 path fix.

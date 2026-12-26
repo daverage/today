@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="180.png"><link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css"><title>Today – a large clock and daily plans from Google Calendar</title>
-<meta name="description" content="A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your calendar.">
+<meta name="description" content="A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your appointments.">
 <meta name="application-name" content="Today">
 <meta name="apple-mobile-web-app-title" content="Today">
 <meta name="author" content="Andrzej Marczewski">
@@ -16,13 +16,13 @@
 <meta property="og:locale" content="en_GB">
 <meta property="og:url" content="https://today.marczewski.me.uk/">
 <meta property="og:title" content="Today – your plans, in large readable text">
-<meta property="og:description" content="A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your calendar.">
+<meta property="og:description" content="A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your appointments.">
 <meta property="og:image" content="https://today.marczewski.me.uk/social.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Today showing the time, the date and a list of appointments">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Today","url":"https://today.marczewski.me.uk/","description":"A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your calendar.","applicationCategory":"LifestyleApplication","operatingSystem":"Any modern web browser","inLanguage":"en-GB","author":{"@type":"Person","name":"Andrzej Marczewski"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Today","url":"https://today.marczewski.me.uk/","description":"A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your appointments.","applicationCategory":"LifestyleApplication","operatingSystem":"Any modern web browser","inLanguage":"en-GB","author":{"@type":"Person","name":"Andrzej Marczewski"}}</script>
 
 <body class="welcome">
 <div id="landing">
@@ -31,6 +31,9 @@
 <h2>Today</h2>
 <div id="welcomeText">A clear clock and today’s plans. Turn a tablet or spare phone into an easy-to-read display of your Google Calendar. No new account or setup keys: just sign in with Google and choose a calendar.</div>
 <div id="picker" hidden><label>Choose your calendar<select id="calendars"></select></label>
+<div id="setupAlerts" hidden><label>Email alerts for whoever looks after this display (optional)
+<input type="email" id="setupEmail" autocomplete="email" placeholder="name@example.com"></label>
+<small>We email if the display stops updating. You confirm the address from the email we send.</small></div>
 <button id="selectCalendar">Show this calendar</button></div>
 <button id="connect">Connect Google Calendar</button>
 <div id="notice" role="status"></div>
@@ -44,18 +47,23 @@
 </ol>
 <h3>What you get</h3>
 <ul>
-<li>A large clock, the day and the date</li>
-<li>Today’s appointments and their notes</li>
+<li>A large clock, the date and the time of day, such as “Tuesday morning”</li>
+<li>Today’s appointments and notes, with what is on now and next marked</li>
+<li>Tomorrow’s plans once today’s are finished</li>
+<li>A dimmer screen at night</li>
+<li>A name, message and phone number always on screen, if you add them</li>
+<li>Optional email alerts if the display stops updating</li>
 <li>Updates every 30 seconds while on screen</li>
 <li>The last saved plans if the internet drops</li>
 <li>Large text sizes and high-contrast colours</li>
 </ul>
-<h3>We don’t keep your data</h3>
+<h3>We don’t keep your calendar</h3>
 <ul>
 <li><strong>No copy of your calendar on our server.</strong> Events pass through it from Google to your device. There is no user database.</li>
 <li>Your plans and settings are saved only in this browser, so the display works offline.</li>
 <li>Your Google sign-in is kept in encrypted cookies in this browser.</li>
 <li>Access is read-only. Today cannot add, change or delete anything.</li>
+<li>If you turn on email alerts, we store that email address, the calendar’s name and when the display last checked in, until you turn them off or sign out.</li>
 <li>No adverts or tracking. The web host may keep ordinary server logs, such as IP addresses.</li>
 </ul>
 <h3>Set it up once</h3>
@@ -66,18 +74,30 @@
 <a href="privacy.html">Privacy and data removal</a>
 </div></div>
 <header><div id="clock"><span id="time"></span><span id="period"></span></div>
-<div id="date"><div id="weekday"></div><div id="full"></div></div></header>
+<div id="date"><div id="weekday"></div><div id="part"></div><div id="full"></div></div></header>
 <h1><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="6" width="26" height="23" rx="4"/><path d="M10 3v6M22 3v6M3 13h26M11 21l3.5 3.5 7-7"/></svg>Today’s plans</h1>
 <main></main>
+<footer id="contact" hidden><div id="contactWho"><span id="contactNameView"></span> <span id="contactPhoneView"></span></div><div id="contactMessageView"></div></footer>
 <dialog id="prefs">
-<form id="form">
+<form id="form" novalidate>
 <h2>Today</h2>
 <div id="current"></div>
+<fieldset><legend>Always on screen (optional)</legend>
+<label>Your name<input type="text" id="contactName" maxlength="40" autocomplete="off"></label>
+<label>Phone number<input type="tel" id="contactPhone" maxlength="30" autocomplete="off"></label>
+<label>Message<input type="text" id="contactMessage" maxlength="100" autocomplete="off" placeholder="Ring me any time"></label>
+</fieldset>
+<fieldset id="alerts" hidden><legend>Email alerts</legend>
+<label>Email whoever looks after this display<input type="email" id="alertEmail" autocomplete="email"></label>
+<label>If it stops updating for<select id="alertHours"><option value="1">1 hour</option><option value="3" selected>3 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label>
+<button type="button" id="alertSave">Save email alerts</button>
+<p id="alertStatus" role="status"></p></fieldset>
 <button type="button" id="switch">Change calendar or Google account</button>
 <label>Clock<select id="format"><option>12-hour</option><option>24-hour</option></select></label>
 <label>Appointment and note size<select id="size"><option>Compact</option><option selected>Standard</option><option>Large</option><option>Extra large</option></select></label>
 <label>Past appointments<select id="past"><option>Hide when space is tight</option><option>Always hide</option><option>Keep crossed out</option></select></label>
 <label>Colours<select id="theme"><option>Navy and teal</option><option>Dark</option><option>Black on white</option><option>Yellow on black</option></select></label>
+<label>At night (9pm to 6am)<select id="night"><option>Dim the screen</option><option>Stay bright</option></select></label>
 <p id="status" role="status"></p><p id="health"></p>
 <div class="buttons"><button type="button" id="cancel">Close</button><button id="save">Save</button></div>
 <button type="button" id="forget">Sign out and clear this display</button><a href="privacy.html">Privacy and data removal</a>

@@ -9,6 +9,23 @@ function stop(int $status,string $message): never {
     http_response_code($status);
     echo json_encode(['error'=>$message]); exit;
 }
+$alerts=dirname(__DIR__).'/today-private/alerts-lib.php';
+if(is_file($alerts))require $alerts;else $alerts=null;
+function deviceHash():string{
+    $id=get('alert')['id']??null;
+    return $id?hash('sha256',$id):'';
+}
+// An alert problem must never stop the display itself from working.
+function alerting(callable $work):void{
+    global $alerts;
+    if(!$alerts)return;
+    try{$work();}catch(Throwable $e){error_log('Today alerts: '.$e->getMessage());}
+}
+function reconnect():never{
+    global $action;
+    if($action==='sync')alerting(function(){if($hash=deviceHash())alertSignedOut($hash);});
+    stop(401,'Reconnect Google Calendar in settings.');
+}
 function google(string $url,array $options): array {
     $curl=curl_init($url);
     curl_setopt_array($curl,$options+[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>12]);
@@ -90,7 +107,7 @@ function readGoogle(string $url):array{
         if(($a['id']??null)!==$session['id']){
             try{$fresh=exchange(['grant_type'=>'refresh_token','refresh_token'=>$session['refresh']]);}
             catch(RuntimeException $e){
-                if($e->getCode()===400)stop(401,'Reconnect Google Calendar in settings.');
+                if($e->getCode()===400)reconnect();
                 throw $e;
             }
             if(isset($fresh['refresh_token']))$session['refresh']=$fresh['refresh_token'];
@@ -100,7 +117,7 @@ function readGoogle(string $url):array{
         try{return google($url,[CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$a['token']]]);}
         catch(RuntimeException $e){if($e->getCode()!==401)throw $e;$a=[];}
     }
-    stop(401,'Reconnect Google Calendar in settings.');
+    reconnect();
 }
 function calendars():array{
     $params=['minAccessRole'=>'reader','showHidden'=>'true','maxResults'=>250,'fields'=>'nextPageToken,items(id,summary,summaryOverride,primary)'];
@@ -120,9 +137,9 @@ try{
     if(!$callback){
         if($_SERVER['REQUEST_METHOD']!=='POST'||($_SERVER['HTTP_ORIGIN']??'')!==HOME||($_SERVER['HTTP_X_TODAY']??'')!=='2')stop(403,'Open Today on its own site.');
         $action=$_GET['action']??'';
-        if($action==='logout'){clearLogin();reply(['ok'=>true]);}
     }
     $path=dirname(__DIR__).'/today-private/google-client.json';
+    if(!$callback&&$action==='logout'&&!is_readable($path)){clearLogin();reply(['ok'=>true]);}
     if(!is_readable($path)||!extension_loaded('sodium')||!extension_loaded('curl'))stop(503,'Google sign-in needs to be configured by the site owner.');
     $client=json_decode(file_get_contents($path),true,512,JSON_THROW_ON_ERROR)['web']??[];
     if(empty($client['client_id'])||empty($client['client_secret']))stop(503,'A Google web client is required.');
@@ -146,9 +163,19 @@ try{
           'scope'=>PERMS,'access_type'=>'offline','prompt'=>'select_account consent','state'=>$state,
           'code_challenge'=>enc(hash('sha256',$verifier,true)),'code_challenge_method'=>'S256'])]);
     }
+    if($action==='logout'){
+        alerting(function(){if(($hash=deviceHash())&&alertReady())alertLocked(fn()=>alertDelete($hash));});
+        drop('alert');clearLogin();reply(['ok'=>true]);
+    }
     $session=get('auth');
-    if(!$session)stop(401,'Connect your Google Calendar again.');
-    if($action==='list' && !isset($session['calendar']))reply(['id'=>$session['id'],'items'=>calendars()]);
+    if(!$session){
+        if($action==='sync')reconnect();
+        stop(401,'Connect your Google Calendar again.');
+    }
+    if($action==='list' && !isset($session['calendar'])){
+        $view=$alerts?alertView(deviceHash()?:str_repeat('0',64)):['available'=>false,'email'=>''];
+        reply(['id'=>$session['id'],'items'=>calendars(),'alerts'=>$view['available'],'email'=>$view['email']]);
+    }
     if(!hash_equals($session['id'],$_SERVER['HTTP_X_DISPLAY']??''))stop(409,'This display has changed.');
     if($action==='choose'&&!isset($session['calendar'])){
         $wanted=json_decode(file_get_contents('php://input'),true)['calendar']??null;
@@ -161,7 +188,25 @@ try{
         }
         stop(400,'Choose a calendar from this account.');
     }
-    if($action==='sync'&&isset($session['calendar']))reply(snapshot($session['calendar']));
+    if($action==='sync'&&isset($session['calendar'])){
+        $data=snapshot($session['calendar']);
+        alerting(function(){
+            if(($hash=deviceHash())&&alertSeen($hash))put('alert',get('alert'),180*86400);
+        });
+        reply($data);
+    }
+    if($action==='alerts'&&isset($session['calendar'])){
+        if(!$alerts)reply(['available'=>false,'email'=>'','confirmed'=>false,'hours'=>3]);
+        reply(alertView(deviceHash()?:str_repeat('0',64)));
+    }
+    if($action==='alert-save'&&isset($session['calendar'])){
+        if(!$alerts)stop(400,'Email alerts are not available just now.');
+        $in=json_decode(file_get_contents('php://input'),true);
+        if(!get('alert'))put('alert',['id'=>enc(random_bytes(20))],180*86400);
+        $problem=alertSave(deviceHash(),(string)($in['email']??''),(int)($in['hours']??3),(string)($in['name']??''));
+        if($problem!==null)stop(400,$problem);
+        reply(alertView(deviceHash()));
+    }
     stop(400,'Please choose a calendar again.');
 }catch(Throwable $e){
     if($callback)go('/#failed');
