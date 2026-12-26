@@ -18,7 +18,7 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 - Marks what is on now and next, and shows tomorrow once today is finished
 - Dims at night
 - Keeps a name, message and phone number on screen, if added
-- Can trigger an email if the display stops updating, through a free Healthchecks.io account
+- Can alert you by email through Healthchecks.io if the display stops checking in
 - Today's appointments with their notes, all-day events first
 - When the list is too long for the screen, the next appointment is pinned to the top and finished ones can be hidden
 - Checks for calendar changes every 30 seconds while on screen
@@ -48,7 +48,9 @@ A closed page cannot send an email, so an outside service watches for silence:
 
 Automatic check-ins run about every five minutes after a successful calendar sync. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. The manual test sends a real ping immediately. These checks cannot detect a faulty physical screen.
 
-The link belongs to this browser and calendar session. Switching accounts or calendars, signing out or resetting a mismatched session clears it. Pause the old check in Healthchecks.io if you no longer want alerts. **Upgrading from v5 requires adding the link again** because the old link had no session identifier. If it is closed, hidden, offline, switched off or signed out of Google, the calls stop and Healthchecks.io sends the email.
+If the page closes, the device goes offline or Google Calendar stops syncing, check-ins stop. Healthchecks.io emails you once the check is overdue and the grace period has passed.
+
+The link belongs to this browser and calendar session. Switching accounts or calendars, signing out or resetting a mismatched session clears it. Pause the check in Healthchecks.io if you no longer want alerts.
 
 ## Privacy
 
@@ -90,15 +92,7 @@ To run it on your own domain, change `HOME` at the top of `api.php`, the matchin
 
 Put your `google-client.json` in `today-private/` on the server. **Never commit it.** `.gitignore` blocks it here.
 
-### Moving from server email alerts
-
-Earlier versions kept alert records on the server. After uploading this one, remove the `watch.php` cron job, then delete `alert.php` from the web folder and `alerts-lib.php`, `watch.php`, `alerts-config.json` and the `alerts/` folder from `today-private/`. Anyone who used those alerts needs to set up a check-in link.
-
-### Updating
-
-Tap the clock five times. Under **App updates**, choose **Check for updates** to check the deployed site now. Today also checks hourly when visible. Updates download before the display reloads. Save or close settings to allow automatic reload, or choose **Reload now** to discard unsaved changes. Turn off **Reload automatically after updates** and save if you prefer reloading manually. A fresh launch uses the latest installed version either way.
-
-These updates come from the web host. Upload the updated web files first and `sw.js` last. When changing a cached file, raise the cache version in `sw.js` and match the label in `index.html`. An existing v5 display needs its normal automatic update or a reopen online to receive the new controls.
+### Local tests
 
 For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. The test uses a temporary site and intercepts Google Calendar and Healthchecks traffic.
 
