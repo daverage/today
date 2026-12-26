@@ -78,6 +78,13 @@ header #weatherView .words,header #weatherView .later,header #weatherView .wear{
 
 /* Who to ask */
 #contact{padding-top:1.2vh;padding-bottom:1.2vh;text-align:center;font-size:var(--info);overflow-wrap:anywhere;border-top:1px solid var(--line)}
+#contact:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.5em}
+#contact>div{min-width:0}
+#face,#photoPreview{width:min(13vmin,112px);aspect-ratio:1;border-radius:50%;flex:none;object-fit:cover}
+#photoPreview{width:88px}
+#deviceStatus{background:#e3f3ee;padding:12px;border-radius:10px}
+#deviceStatus p{margin:4px 0 0}
+@media(orientation:landscape){#contact:not([hidden]){justify-content:flex-start}}
 #contactPhoneView{white-space:nowrap;margin-left:.3em;color:var(--accent);font-size:1.15em}
 #contactMessageView{font-size:.85em}
 #contactMessageView:empty{display:none}

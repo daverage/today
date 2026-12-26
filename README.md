@@ -15,7 +15,7 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 ## What it does
 
 - Large clock, weekday, date and time of day
-- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment gets a warm tint and an outline, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. When nothing is left today, or nothing was planned, shows tomorrow under its own heading
+- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment gets a warm tint and an outline, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. Notes expand into spare space. Tomorrow is hidden by default and can be shown under its own heading after today’s timed plans finish. Now and next only hides finished and later plans and shows all-day items when no timed plans remain.
 - Optional weather, with what to expect for the rest of the day, such as "Rain from 1:00 pm". It can sit beside Today's plans, under the date, or beside the clock on an upright tablet, with optional clothing suggestions
 - Text is as large as you choose, easing down only when what is on now and next would not fit
 - Dims at night
@@ -26,7 +26,7 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 - Nothing needs a touch, and touching moves nothing. Scrolling the plans can be turned on in settings; the list returns to the top after a minute. When the day is too full for the screen, a line says how many appointments are still to come
 - Sideways, the clock, date, weather and contact details are on the left and the plans fill the right. Upright, they are stacked. Text sizes follow the screen
 - Checks for calendar changes every 30 seconds while on screen
-- Keeps working from the last saved copy (about two weeks of events) if the connection drops, and says on screen when the plans are more than three hours old
+- Keeps working from the last saved copy (about two weeks of events) if the connection drops, and says on screen when the plans are five minutes old or older
 - Keeps the screen awake where the browser allows it
 - Installs to the Home Screen as an app
 
@@ -40,7 +40,7 @@ Keep the device plugged in and turn off its automatic lock. [START-HERE.md](STAR
 
 The person looking at the screen never has to press anything.
 
-**To open settings, tap the time five times quickly.** With a keyboard, press S five times quickly. From there you can add the on-screen contact details and a check-in link, or change the clock (12 or 24 hour), text size, how early the next appointment shows as soon, what happens to past appointments, scrolling, colours (six schemes, each with a small preview), weather, the calendar or account, or sign out and clear the display. Settings close after three minutes without a touch, and unsaved changes are lost.
+**To open settings, tap the time five times quickly.** With a keyboard, press S five times quickly. The display summary shows calendar freshness, offline coverage, wake lock and check-in configuration. You can choose a contact photo, cropped and stored only in this browser. From there you can add the on-screen contact details and a check-in link, or change the clock (12 or 24 hour), text size, how early the next appointment shows as soon, what happens to past appointments, scrolling, colours (six schemes, each with a small preview), weather, the calendar or account, or sign out and clear the display. Settings close after three minutes without a touch, and unsaved changes are lost.
 
 > Use a trusted device. Anyone who can see or touch the display can read its saved events. A calendar shared to hold only what should be shown works best.
 
@@ -108,4 +108,3 @@ For optional local regression tests, install Python Playwright and Chromium and 
 ## Author
 
 [Andrzej Marczewski](https://github.com/daverage)
-

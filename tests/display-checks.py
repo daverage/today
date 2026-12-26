@@ -108,15 +108,15 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.route('**/api.php*', lambda r: r.fulfill(status=status['code'], json={'error': 'Test'}))
         page.clock.install(time=datetime.datetime(2026, 6, 10, 10, 30))
         page.goto(url)
-        def display(rows, age=0, size=1, at=(10, 30), contact=''):
+        def display(rows, age=0, size=1, at=(10, 30), contact='', preview=0):
             page.clock.set_system_time(datetime.datetime(2026, 6, 10, *at))
-            page.evaluate("""([rows,age,size,contact])=>{
+            page.evaluate("""([rows,age,size,contact,preview])=>{
               const d=new Date().setHours(0,0,0,0),h=3600000
               localStorage.setItem(contactKey,JSON.stringify({contactName:contact}))
-              localStorage.setItem(storageKey,JSON.stringify({id:'v',name:'Demo',size,snapshot:{
+              localStorage.setItem(storageKey,JSON.stringify({id:'v',name:'Demo',size,previewDay:preview,snapshot:{
                 from:d-240*h,until:d+240*h,read:Date.now()-age*h,
                 rows:rows.map(([a,b,all,t,n])=>all?[Date.UTC(2026,5,10),Date.UTC(2026,5,11),true,t,n]:[d+a*h,d+b*h,false,t,n])}}))
-            }""", [rows, age, size, contact])
+            }""", [rows, age, size, contact, preview])
             page.reload()
             page.clock.run_for(3000)
             page.wait_for_timeout(300)
@@ -181,16 +181,40 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         order = page.locator('article section div').all_text_contents()
         assert page.locator('.group section div').count() == 5 and page.locator('#more').is_hidden()
         assert order[:4] == ['Carer', 'Dentist', 'Dinner', 'Day 0'], order
-        # Nothing left today: tomorrow shows at any hour, says so in the largest words, and never looks like today.
+        # Default to today. Use extra space for instructions, and preserve the saved view.
+        display([[34, 35, False, 'Dentist', '']])
+        assert 'Dentist' not in page.inner_text('main')
+        display([[11, 12, False, 'Lunch', 'Laura is coming to take you out for lunch at the café near the park. She will bring the car round to the side entrance. Please wait inside.']])
+        assert page.eval_on_selector('article p','p=>p.scrollHeight<=p.clientHeight+1')
+        display(busy)
+        page.evaluate('settings()')
+        page.select_option('#focusMode', index=1)
+        assert page.locator('#previewLabel').is_hidden()
+        page.click('#save')
+        page.reload()
+        assert page.locator('article section div').all_text_contents()==['Carer visit','Dentist']
+        page.evaluate('settings()')
+        page.set_input_files('#photoFile', src / '192.png')
+        page.wait_for_selector('#photoPreview')
+        page.fill('#contactName', 'Anna')
+        page.click('#save')
+        page.reload()
+        page.wait_for_selector('#face')
+        assert page.evaluate("el('face').naturalWidth===256 && contact.photo.startsWith('data:image/jpeg;')")
+        page.evaluate('settings()')
+        page.click('#removePhoto')
+        page.click('#save')
+        assert page.locator('#face').is_hidden() and page.evaluate('!JSON.parse(localStorage.getItem(contactKey)).photo')
+        # Tomorrow is opt-in.
         for today_rows, said in (([], 'No plans for today'), ([[7, 8, False, 'Early', '']], ''), ([[0, 24, True, 'Bin day', '']], '')):
             for size in (1, 3):
-                display(today_rows + [[34, 35, False, 'Dentist', ''], [38, 39, False, 'Film', '']], size=size, at=(9, 0))
+                display(today_rows + [[34, 35, False, 'Dentist', ''], [38, 39, False, 'Film', '']], size=size, at=(9, 0), preview=1)
                 assert page.locator('h3.tomorrow').text_content() == 'Tomorrow, Thursday'
                 assert said in page.inner_text('main') and page.locator('.current,.soon,.near').count() == 0
                 assert page.evaluate('''()=>{const h=document.querySelector('h3.tomorrow'),px=n=>parseFloat(getComputedStyle(n).fontSize)
                   const rows=[...main.querySelectorAll('article')].filter(r=>r.dataset.id[0]==='t')
                   return rows.length===2&&rows.every(r=>r.getBoundingClientRect().top>=h.getBoundingClientRect().bottom-1&&px(r.querySelector('section div'))<px(h))}''')
-        display([[14, 15, False, 'Lunch', ''], [34, 35, False, 'Dentist', '']], at=(9, 0))
+        display([[14, 15, False, 'Lunch', ''], [34, 35, False, 'Dentist', '']], at=(9, 0), preview=1)
         assert page.locator('h3.tomorrow').count() == 0
         # Two at once are two blocks, on now or about to start.
         for start, kind in ((10, 'current'), (10.6, 'near')):
@@ -285,10 +309,10 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         ends = page.evaluate('''()=>{const d=(...a)=>+new Date(2026,5,...a),n=d(10,10)
           return [d(11),d(11,9),d(13,9),d(20)].map(e=>until(e,n))}''')
         assert ends == ['until midnight', 'until tomorrow', 'until Saturday', 'until 20 Jun'], ends
-        display([], age=1)
+        display([], age=0)
         assert page.locator('#stale').is_hidden() and page.inner_text('#message') == 'No plans for today'
-        page.clock.run_for(2 * H + 60000)
-        assert 'Plans last updated today at 9:30 am.' == page.inner_text('#stale'), page.inner_text('#stale')
+        page.clock.run_for(5 * 60000)
+        assert 'Plans last updated today at 10:30 am.' == page.inner_text('#stale'), page.inner_text('#stale')
         assert page.inner_text('#message') == 'No saved plans for today'
         display([], age=48, contact='Anna')
         assert page.inner_text('#stale').startswith('Please ask Anna to check this screen. Plans last updated Monday')

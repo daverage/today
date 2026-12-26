@@ -1,7 +1,8 @@
 
 const el=id=>document.getElementById(id), main=document.querySelector('main')
 let use24=false,data={},day='',last='',pastMode=0,today=[],tomorrow=[],empty='',nextChange=0,previous=0,chosenTheme=0,dimAtNight=true,signInLost=false,soonFor=15*60000,scale=1
-const staleAfter=3*3600000,askAfter=24*3600000
+let focusOnly=false,previewTomorrow=false
+const staleAfter=5*60000,askAfter=24*3600000
 const fmt=(d,options)=>d.toLocaleDateString('en-GB',options)
 const hour=d=>(use24?('0'+d.getHours()).slice(-2):(d.getHours()%12||12))+':'+('0'+d.getMinutes()).slice(-2)
 const period=d=>use24?'':d.getHours()<12?'am':'pm'
@@ -130,8 +131,8 @@ function arrange(now,final){
  let turns=null
  main.append(...(group?[...timed,group]:[...allDay,...timed]),...done)
  if(!today.length)text(main,'div',empty).id='message'
- // Tomorrow appears whenever nothing timed is left today, under its own heading.
- const showTomorrow=!active.length&&!upcoming.length&&tomorrow.length>0
+ if(focusOnly&&first.length)main.replaceChildren(...first)
+ const showTomorrow=previewTomorrow&&!active.length&&!upcoming.length&&tomorrow.length>0
  const overflow=()=>main.scrollHeight>main.clientHeight+1
  const addTomorrow=()=>{
    if(!showTomorrow)return
@@ -140,7 +141,7 @@ function arrange(now,final){
    tomorrow.forEach((event,i)=>addRow(event,'t'+i,next).classList.add('later'))
  }
  addTomorrow()
- if(pastMode===1||(pastMode===0&&overflow())){
+ if(focusOnly||pastMode===1||(pastMode===0&&overflow())){
    done.forEach(row=>row.hidden=true)
    if(done.length&&done.length===today.length){
      const line=document.createElement('div')
@@ -149,7 +150,7 @@ function arrange(now,final){
    }
  }
  const pin=first[0]
- if(group&&overflow()){group.remove();turns=takeTurns(allDay)}
+ if(group&&group.isConnected&&overflow()){group.remove();turns=takeTurns(allDay)}
  let level=3
  if(pin&&overflow()){
    if(!fits(first.at(-1)))main.prepend(...first)
@@ -172,8 +173,46 @@ function arrange(now,final){
  }
  if(!final)return level
  main.scrollTop=0
+ expandNotes(first)
  if(overflow())fitRows()
  return level
+}
+// Spend unused space on instructions without displacing any whole rows.
+function expandNotes(first){
+ const more=el('more')
+ more.hidden=main.scrollHeight<=main.clientHeight+1
+ if(!more.hidden)more.textContent='1 more today'
+ const limit=main.getBoundingClientRect().bottom+1
+ let edge
+ for(const row of main.children){
+   if(row.hidden)continue
+   if(row.getBoundingClientRect().bottom>limit)break
+   edge=row
+ }
+ if(edge){
+   const rows=new Set([...first,...main.querySelectorAll('article:not(.past),.details')])
+   for(const row of rows){
+     if(!row.isConnected||row.getBoundingClientRect().bottom>limit)continue
+     if(row.dataset.id?.startsWith('t')||row.matches('.turns'))continue
+     const note=row.querySelector('p')
+     if(!note)continue
+     const later=row.matches('.later')
+     if(!later&&note.scrollHeight<=note.clientHeight+1)continue
+     note.style.display='-webkit-box'
+     note.style.webkitLineClamp='none'
+     if(edge.getBoundingClientRect().bottom<=limit)continue
+     let low=later?0:row.matches('.brief')?2:3,high=Math.ceil(main.clientHeight/parseFloat(getComputedStyle(note).fontSize))+1
+     while(high-low>1){
+       const mid=Math.floor((high+low)/2)
+       note.style.webkitLineClamp=String(mid)
+       if(edge.getBoundingClientRect().bottom<=limit)low=mid
+       else high=mid
+     }
+     if(low)note.style.webkitLineClamp=String(low)
+     else note.removeAttribute('style')
+   }
+ }
+ more.hidden=true
 }
 // Unless scrolling is turned on, a touch never moves this list. End on a whole row and say how many are left.
 function fitRows(){
@@ -298,6 +337,11 @@ function remeasure(){
  const dims=[main.clientWidth,main.clientHeight,innerWidth,innerHeight].join(',')
  if(dims!==viewport){viewport=dims;nextChange=0;tick()}
 }
-new ResizeObserver(remeasure).observe(main)
+// Measure after layout has settled. Changing the observed height inside the
+// observer callback can cause a resize loop when weather changes position.
+let frame=0
+new ResizeObserver(()=>{
+ if(!frame)frame=requestAnimationFrame(()=>{frame=0;remeasure()})
+}).observe(main)
 window.addEventListener('resize',remeasure)
 document.fonts.ready.then(()=>{nextChange=0;tick()})

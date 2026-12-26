@@ -3,13 +3,16 @@ const storageKey='today.display.2',contactKey='today.contact.1',dialog=el('prefs
 const contactFields=['contactName','contactPhone','contactMessage']
 let contact={}
 try{contact=JSON.parse(localStorage.getItem(contactKey)||'{}')}catch{}
-const selects=['format','size','theme','past','night','soon','weather','unit','words','clothing','scroll']
+const selects=['format','size','theme','past','night','soon','weather','unit','words','clothing','scroll','focusMode','previewDay']
 const defaults={size:1,soon:3}
 let config={},busy=false,lock=null,error='',offlineReady=false,firstTap=0,taps=0
 try{localStorage.removeItem('today.display.1');config=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
 function apply(){
  document.body.classList.toggle('welcome',!config.id)
  zoom()
+ const simple=config.focusMode===1,preview=!simple&&config.previewDay===1
+ if(simple!==focusOnly||preview!==previewTomorrow)nextChange=0
+ focusOnly=simple;previewTomorrow=preview
  show(config.snapshot||{},!!config.format,config.size??1,config.theme??0,config.past??0,config.night??0,config.soon??defaults.soon)
  allowScroll(config.scroll===1)
  updateWeather()
@@ -22,14 +25,57 @@ function zoom(){
 }
 dialog.addEventListener('close',zoom)
 // Kept apart from the calendar so that signing in again does not lose it.
+// Keep just a small re-encoded image, without original file metadata.
+let draftPhoto='',photoJob=0
+function setPhoto(img,url){
+ img.hidden=!url
+ if(url)img.src=url
+ else img.removeAttribute('src')
+}
+function previewPhoto(url){
+ photoJob++
+ draftPhoto=url||''
+ setPhoto(el('photoPreview'),draftPhoto)
+ el('photoFile').value=''
+ el('removePhoto').hidden=!draftPhoto
+ el('photoStatus').textContent='Saved on this device only.'
+ el('save').disabled=false
+}
+el('removePhoto').onclick=()=>previewPhoto('')
+el('photoFile').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ const job=++photoJob
+ el('save').disabled=true
+ try{
+  if(file.size>12*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error()
+  const bitmap=await createImageBitmap(file)
+  if(job!==photoJob){bitmap.close();return}
+  const canvas=document.createElement('canvas'),side=Math.min(bitmap.width,bitmap.height)
+  canvas.width=canvas.height=256
+  canvas.getContext('2d').drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256)
+  bitmap.close()
+  previewPhoto(canvas.toDataURL('image/jpeg',.85))
+ }catch{
+  if(job!==photoJob)return
+  previewPhoto(draftPhoto)
+  el('photoStatus').textContent='Choose a JPEG, PNG or WebP up to 12 MB. Your previous selection is unchanged.'
+ }
+}
 function showContact(){
  for(const k of contactFields)el(k+'View').textContent=contact[k]||''
- el('contact').hidden=!contactFields.some(k=>contact[k])
+ setPhoto(el('face'),contact.photo)
+ el('contact').hidden=!contact.photo&&!contactFields.some(k=>contact[k])
  nextChange=0;tick();drawWeather()
 }
 function status(){
  const stamp=config.snapshot?.read
  el('status').textContent=[error,stamp?'Last successful sync '+new Date(stamp).toLocaleString('en-GB'):''].filter(Boolean).join('\n')
+ const fresh=stamp&&Date.now()-stamp<staleAfter
+ const condition=signInLost?'Sign in again':!stamp?'Waiting for calendar':!fresh?'Showing saved plans':error?'Retrying calendar sync':'Calendar up to date'
+ const until=config.snapshot?.until
+ const coverage=until&&until>Date.now()?' · Saved through '+fmt(new Date(new Date(until).setHours(0,0,0,0)-1),{day:'numeric',month:'long'}):''
+ el('localStatus').textContent=condition+coverage+(checkin?' · Check-ins configured':' · Email alerts off')
  el('health').textContent=(offlineReady?'Offline app ready':'Offline app not yet available')+' · '+(lock?'Screen wake lock active':'Check auto-lock settings')
 }
 // Each colour scheme is chosen from a small picture of it. The hidden select keeps the choice until Save.
@@ -44,12 +90,20 @@ const swatches=[...el('theme').options].map((option,i)=>{
  return button
 })
 function markScheme(){swatches.forEach((b,i)=>b.setAttribute('aria-pressed',i===el('theme').selectedIndex))}
+function planOptions(){
+ const simple=el('focusMode').selectedIndex===1
+ el('focusHelp').hidden=!simple
+ el('pastLabel').hidden=el('previewLabel').hidden=simple
+}
+el('focusMode').onchange=planOptions
 function settings(){
  if(dialog.open)return
  el('current').textContent=config.name||''
  for(const k of selects)el(k).selectedIndex=config[k]??defaults[k]??0
+ planOptions()
  markScheme()
  for(const k of contactFields)el(k).value=contact[k]||''
+ previewPhoto(contact.photo)
  weatherSettings()
  el('checkin').value=checkin
  el('autoReload').checked=config.autoReload!==false
@@ -232,14 +286,17 @@ el('selectCalendar').onclick=async()=>{
 }
 el('form').onsubmit=e=>{
  e.preventDefault()
+ if(el('save').disabled)return
  const next={...config,autoReload:el('autoReload').checked}
  for(const k of selects)next[k]=el(k).selectedIndex
  try{
   const place=chosenPlace()
   if(place===false||!saveCheckin())return
   next.place=place
-  contact=Object.fromEntries(contactFields.map(k=>[k,el(k).value.trim()]))
-  localStorage.setItem(contactKey,JSON.stringify(contact));showContact()
+  const updated=Object.fromEntries(contactFields.map(k=>[k,el(k).value.trim()]))
+  if(draftPhoto)updated.photo=draftPhoto
+  localStorage.setItem(contactKey,JSON.stringify(updated))
+  contact=updated;showContact()
   storeConfig(next);dialog.close()
  }catch{error='Cannot save settings on this device.';status()}
 }
