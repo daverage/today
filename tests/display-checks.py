@@ -1,6 +1,6 @@
 """Optional integration test. Requires Playwright for Python with Chromium.
 Uses a local copy, simulated calendar responses and intercepted check-ins.
-Runs everything, or one independent part: checkins, layouts, view, weather or reliability.
+Runs everything, or one independent part: checkins, layouts, view, weather, clock or reliability.
 """
 import datetime
 import functools
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
     errors = []
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
-    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'reliability'), part
+    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'clock', 'reliability'), part
     if part in ('all', 'checkins'):
         ctx = browser.new_context(viewport={'width': 844, 'height': 390})
         page = ctx.new_page()
@@ -441,6 +441,80 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.evaluate('!localStorage.getItem(weatherKey)') and page.locator(box).count() == 0
         assert not errors, errors
         print('PASS weather places, positions, outlook, failures and privacy')
+    if part in ('all','clock'):
+        ctx=browser.new_context(viewport={'width':1024,'height':768},timezone_id='UTC')
+        page=ctx.new_page()
+        page.set_default_timeout(7000)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.route('**/api.php*',lambda r:r.abort())
+        page.route('https://api.open-meteo.com/**',lambda r:r.abort())
+        page.clock.install(time=datetime.datetime(2026,12,26,15,30,tzinfo=datetime.timezone.utc))
+        page.goto(url)
+        page.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+        page.evaluate("""()=>{
+          const now=Date.now(),h=3600000
+          reading={place:'1,1',at:now,day:true,temp:8,feels:4,code:3,hours:Array.from({length:24},(_,i)=>[now+i*h,8,i>2?63:3,4])}
+          contact={contactName:'Laura',contactPhone:'01234 567890'};showContact()
+          storeConfig({id:'dial',weather:2,clothing:1,place:{name:'Test',lat:1,lon:1},snapshot:{from:now-h,until:now+14*24*h,read:now,
+            rows:[[now+600000,now+h,false,'Lunch with Laura','Please wait inside.'],[now+4*h,now+5*h,false,'Walk','Meet Sam.']]}})
+        }""")
+        assert page.locator('#dial').is_hidden() and page.locator('#time').is_visible()
+        page.evaluate('settings()')
+        page.select_option('#clockStyle',index=1)
+        page.click('#save')
+        assert page.locator('#time').is_hidden() and page.locator('#dial').is_visible()
+        assert page.locator('#markers text').count()==12 and page.locator('#markers line').count()==60
+        assert page.get_attribute('#hourHand','transform')=='rotate(105)'
+        assert page.get_attribute('#minuteHand','transform')=='rotate(180)'
+        assert page.get_attribute('#dial','aria-label')=='3:30 pm'
+        page.clock.run_for(1500)
+        assert page.evaluate('displayHealthy(config.snapshot)')
+        page.locator('#dial').click(click_count=5)
+        assert page.locator('#clockStyle option').all_text_contents()==['Digital','Analogue']
+        page.select_option('#clockStyle',index=0)
+        page.select_option('#format',index=1)
+        page.click('#save')
+        assert page.inner_text('#time')=='15:30' and page.locator('#dial').is_hidden()
+        page.evaluate('storeConfig({...config,clockStyle:1})')
+        for width,height in [(1024,768),(844,390),(768,1024),(600,960),(390,844),(320,568)]:
+            page.set_viewport_size({'width':width,'height':height})
+            for size in [1,3]:
+                page.evaluate('size=>storeConfig({...config,size})',size)
+                page.clock.run_for(100)
+                result=page.evaluate("""()=>{
+                  const box=s=>document.querySelector(s).getBoundingClientRect()
+                  const d=box('#dial'),w=box('#weatherView'),row=box('.next'),view=box('main')
+                  return {mode:document.body.dataset.weather,diameter:Math.min(d.width,d.height),
+                    fit:row.top>=view.top-1&&row.bottom<=view.bottom+1&&view.bottom<=innerHeight+1,
+                    separate:w.left>=d.right-1||w.top>=d.bottom-1,
+                    side:el('side').scrollHeight<=el('side').clientHeight+1,
+                    date:box('#date').top>=d.bottom-1,wide:document.body.scrollWidth>innerWidth}
+                }""")
+                case=(width,height,size,result)
+                assert result['diameter']>=140 and result['fit'] and result['side'] and result['date'], case
+                assert result['separate'] and not result['wide'],case
+                assert result['mode']==('3' if width>=600 and height>width else '1'),case
+        page.set_viewport_size({'width':1024,'height':768})
+        page.evaluate('storeConfig({...config,clockStyle:0,size:1})')
+        assert page.evaluate("config.weather===2 && document.body.dataset.weather==='2'")
+        page.evaluate('storeConfig({...config,weather:0});localStorage.setItem(storageKey,JSON.stringify({...config,clockStyle:2}))')
+        assert not page.locator('#weatherView').count()
+        ctx.set_offline(True)
+        page.reload()
+        page.clock.set_system_time(datetime.datetime(2026,12,26,23,59,58,tzinfo=datetime.timezone.utc))
+        page.clock.run_for(4000)
+        assert page.locator('#time').is_hidden() and page.locator('#dial').is_visible()
+        assert page.get_attribute('#dial','aria-label')=='00:00' and page.inner_text('#weekday')=='Sunday'
+        page.evaluate('settings()')
+        assert page.evaluate("el('clockStyle').selectedIndex===1")
+        page.click('#save')
+        assert page.evaluate('JSON.parse(localStorage.getItem(storageKey)).clockStyle===1')
+        assert page.evaluate("document.body.classList.contains('night') && displayHealthy(config.snapshot)")
+        for hand in ['#hourHand','#minuteHand']:
+            assert page.get_attribute(hand,'transform')=='rotate(0)'
+        assert not errors,errors
+        print('PASS digital, analogue, legacy preference, responsive weather, offline midnight and health')
+        ctx.close()
     if part in ('all','reliability'):
         test = browser.new_context(viewport={'width': 1024, 'height': 600}, service_workers='block', timezone_id='UTC')
         tab = test.new_page()

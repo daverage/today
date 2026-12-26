@@ -16,7 +16,8 @@ for f in today.marczewski.me.uk/*.php; do php -l "$f"; done
 for f in today.marczewski.me.uk/*.js; do node --check "$f"; done
 
 # Display and check-in tests (needs Python Playwright and Chromium)
-python3 tests/display-checks.py  # or one part: checkins, layouts, view, weather
+python3 tests/display-checks.py  # or one part: checkins, layouts, view, weather, clock, reliability
+python3 tests/public-pages.py
 
 # Serve locally
 php -S localhost:8000 -t today.marczewski.me.uk
@@ -49,21 +50,25 @@ Deployment is a manual upload, `sw.js` last (START-HERE.md).
 
 **Snapshot format**, shared by `snapshot()` in `api.php` and `display.js`: `{rows:[[startMs,endMs,allDay,title,note]],from,until,read}`. All-day events are UTC midnights and timed events are real instants; `eventsOn()` compares them differently.
 
-**Front end.** `display.js` loads first and owns rendering; `app.js` uses its globals (`el`, `show`, ...). There are no modules. `tick()` runs every second, but `layout()` rebuilds the list only when the day's data changes, `nextChange` passes, or the viewport changes. Anything new that depends on time must feed into `nextChange`, or into the `key` in `render()` as the stale flag does. The chosen size is a maximum: `layout()` steps `--scale` down until what is on now and next fits whole. When the list overflows, `fitRows()` shortens `main` to end on a whole row and `#more` counts the rest. By default the list cannot be scrolled, so a touch never moves anything; the `scroll` setting allows it, and the list returns to the top after a minute. The viewer must be able to tell when plans are old: `showStale()` says so after three hours, or at once if sign-in is lost (`signInLost`).
+**Front end.** `display.js` loads first and owns rendering; `app.js` uses its globals (`el`, `show`, ...). There are no modules. `tick()` runs every second, but `layout()` rebuilds the list only when the day's data changes, `nextChange` passes, or the viewport changes. Anything new that depends on time must feed into `nextChange`, or into the `key` in `render()` as the stale flag does. The chosen size is a maximum: `layout()` steps `--scale` down until what is on now and next fits whole. When the list overflows, `fitRows()` shortens `main` to end on a whole row and `#more` counts the rest. By default the list cannot be scrolled, so a touch never moves anything; the `scroll` setting allows it, and the list returns to the top after a minute. The viewer must be able to tell when plans are old: `showStale()` says so after five minutes during daytime, allowing extra time for overnight polling, or at once if sign-in is lost (`signInLost`).
 
-Settings are saved as `<select>` **indexes** (`format`, `size`, `theme`, `past`, `night`, `soon`, `weather`, `unit`, `words`, `clothing`, `scroll`), so reordering options in `index.html` changes the meaning of settings on installed displays; append instead. Theme indexes match `[data-theme]` in `style.css`, which also colours the previews in settings, so every scheme must set every colour. `zoom()` in `app.js` lets the welcome page and settings be enlarged but never the display; nothing that shows the display may leave it zoomed. At night the light schemes switch to Dark. Contact details have their own key (`today.contact.1`) so they survive reconnecting; signing out removes them.
+Settings are saved as `<select>` **indexes** (`clockStyle`, `focusMode`, `previewDay`, `format`, `size`, `theme`, `past`, `night`, `soon`, `weather`, `unit`, `words`, `clothing`, `scroll`), so reordering options in `index.html` changes the meaning of settings on installed displays; append instead. Theme indexes match `[data-theme]` in `style.css`, which also colours the previews in settings, so every scheme must set every colour. `zoom()` in `app.js` lets the welcome page and settings be enlarged but never the display; nothing that shows the display may leave it zoomed. At night the light schemes switch to Dark. Contact details have their own key (`today.contact.1`) so they survive reconnecting; signing out removes them.
+
+**Clock.** Digital is index 0 and analogue is index 1. Each display shows one clock. The SVG dial is drawn once and its hands move on minute changes. Keep the five-tap settings target and `displayHealthy()` checks working for either style.
+
+**Calendar polling.** `cadence()` uses two minutes during the day and 15 minutes from 21:00 to 06:00 (five minutes with check-ins). The 15 minutes before a saved timed event use 30 seconds regardless of the Soon preference. Preserve retry backoff and the immediate check when the page resumes.
 
 **Layout.** Sideways, `#side` (clock, weather, contact) is on the left and `#plans` on the right. Upright, `#side` is `display:contents` and everything stacks. All sizes come from the variables at the top of `style.css`, set once per orientation; do not add fixed or one-off viewport sizes. Three or more all-day events share a `.group` row, or take turns in `.turns` when that would overflow, because nobody can scroll to a hidden one.
 
 **Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New app front-end files must be added to `files`. The public OAuth branding homepage `about.html` is intentionally not cached or part of the app shell; it has no scripts. The privacy page is network-first with an offline cached fallback.
 
-**Check-ins (email if a display stops).** The server must store nothing about users, so there are no server-side alerts. `app.js` `checkIn()` calls a user-supplied Healthchecks.io link (`today.checkin.2` in localStorage) at most every five minutes, bound to the current display session after a successful sync and a fresh clock tick; Healthchecks.io emails when the calls stop. The link must never be sent to `api.php`. Its host is allowed in the CSP `connect-src` in `index.html`.
+**Check-ins (email if a display stops).** The server must store nothing about users, so there are no server-side alerts. `app.js` `checkIn()` calls a user-supplied Healthchecks.io link (`today.checkin.2` in localStorage) roughly every five minutes, bound to the current display session after a successful sync and a fresh clock tick; Healthchecks.io emails when the calls stop. The link must never be sent to `api.php`. Its host is allowed in the CSP `connect-src` in `index.html`.
 
-**Weather** (`weather.js`, off by default). The browser asks Open-Meteo directly; the place must never be sent to `api.php`. It has its own timer and swallows its own failures, so it cannot affect the clock, plans or check-ins. A reading over two hours old is hidden. Positions: 1 in the plans heading (drops words, then hides, to fit), 2 under the date, 3 beside the clock on upright tablets, otherwise 2. When there is no room, 2 drops the clothing line, then the outlook, and then becomes 1. On a phone on its side the clock and date shrink a little so that it fits.
+**Weather** (`weather.js`, off by default). The browser asks Open-Meteo directly; the place must never be sent to `api.php`. It has its own timer and swallows its own failures, so it cannot affect the clock, plans or check-ins. A reading over two hours old is hidden. Positions: 1 in the plans heading (drops words, then hides, to fit), 2 under the date, 3 beside the clock on upright tablets, otherwise 2. When there is no room, 2 drops the clothing line, then the outlook, and then becomes 1. For analogue clocks use position 3 on upright tablets where possible and position 1 elsewhere. Preserve the saved digital position. Clothing suggestions require 07:00–18:59 local time and enough space in position 2 or 3.
 
 ## Conventions
 
-- The live domain is hard-coded in `HOME` (`api.php`), the metadata in `index.html`, and `privacy.html`.
+- The live domain is hard-coded in `HOME` (`api.php`), the metadata in `index.html`, `about.html` and `privacy.html`.
 - Insert calendar text with `textContent` (the `text()` helper), never as HTML. The CSP allows only same-origin scripts, so no inline scripts or CDNs.
 - Interface text is plain British English; dates use `en-GB`.
 

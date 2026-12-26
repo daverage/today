@@ -96,13 +96,24 @@ function drawWeather(){
   document.body.classList.toggle('anchored',!!config.weather||!el('contact').hidden)
   const now=Date.now(),r=currentReading(now)
   const key=r?JSON.stringify([r,new Date(now).getHours(),config.weather,config.unit,config.words,config.clothing,use24,innerWidth,innerHeight,
-   config.size,el('contact').offsetHeight]):''
+   clockStyle,config.size,el('contact').offsetHeight]):''
   if(key===weatherDrawn)return
   weatherDrawn=key
   if(!r){hideWeather();return}
   // Sideways, the left half has its own room. Upright, only a tablet has room beside the clock, and plans must keep enough.
   let mode=config.weather
   const wide=matchMedia('(orientation:landscape)').matches,side=el('side')
+  if(clockStyle){
+   if(!wide&&innerWidth>=600){
+    for(let detail=2;detail>=0;detail--){
+     placeWeather(3,r,now,detail)
+     if(weatherBox.offsetHeight<=el('clock').offsetHeight&&weatherBox.scrollWidth<=weatherBox.clientWidth+1)return
+    }
+   }
+   // Compact weather never takes a row away from appointments.
+   placeWeather(1,r,now)
+   return
+  }
   if(mode===3&&(wide||innerWidth<600))mode=2
   placeWeather(mode,r,now)
   const crowded=()=>wide?side.scrollHeight>side.clientHeight+1:['header','h1','#contact','#weatherView'].reduce((sum,s)=>sum+document.querySelector(s).offsetHeight,0)>innerHeight*.72

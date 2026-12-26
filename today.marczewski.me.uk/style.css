@@ -238,3 +238,28 @@ label.auto{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:5
 .about li{margin:6px 0}
 .about p{font-size:inherit;white-space:normal;line-height:inherit;color:inherit;margin:0 0 10px}
 .about+a{display:inline-block;margin:18px 0 30px}
+
+/* The clock stays one tap target in both modes. */
+#digits{display:flex;align-items:baseline}
+#dial{display:none;--dial-paper:white;color:#101820;font:700 27px Arial,sans-serif;letter-spacing:-.04em}
+.night #dial,[data-theme="1"] #dial,[data-theme="5"] #dial{--dial-paper:#0b1520;color:white}
+[data-theme="3"] #dial{--dial-paper:black;color:#ffed64}
+[data-clock="1"] #digits{display:none}
+body[data-clock="1"] #clock{flex-direction:column;align-items:center;justify-content:center;min-height:0}
+body[data-clock="1"] #dial{display:block;width:100%;height:var(--diameter);min-height:0;flex:1 1 auto}
+body[data-clock="1"] #side header{
+ text-align:center;padding-top:1.5vh;padding-bottom:1.5vh;
+ --diameter:min(72vw,32vh);--time:min(16vw,8.5vh);
+ --day:min(7.8vw,5vh);--part:min(6vw,4vh);--full:min(6.6vw,4vh)}
+body[data-clock="1"] #date{margin-top:1vh;grid-column:1/-1;white-space:normal}
+body[data-clock="1"] header #weatherView{grid-row:1;text-align:left;min-width:0}
+@media(orientation:portrait) and (min-width:600px){
+ body[data-clock="1"] #side header{--diameter:min(49vw,33vh)}
+}
+@media(orientation:landscape){
+ body[data-clock="1"] #side header{
+  display:flex;flex-direction:column;flex:1;min-height:0;--diameter:0px;
+  --time:min(9vw,11vh);--day:min(6vw,9vh);--part:min(4vw,6.2vh);--full:min(3.85vw,6.2vh)}
+ body[data-clock="1"] #clock{flex:1}
+ body[data-clock="1"] #date{flex:none}
+}
