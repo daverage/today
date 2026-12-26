@@ -284,8 +284,7 @@ function eventsOn(y,m,d){
  }).sort((a,b)=>Number(b[2])-Number(a[2])||a[0]-b[0])
 }
 function partOfDay(h){return h>=21?'night time':h<6?'early morning':h<12?'morning':h<18?'afternoon':'evening'}
-// Draw the dial once, only for displays that need it. The digital text
-// remains the accessible time in combined mode.
+// Draw the dial once, only for displays that need it.
 let clockStyle=0,dialMinute=-1
 function buildDial(){
  const marks=el('markers')
@@ -305,7 +304,7 @@ function buildDial(){
  }
 }
 function setClockStyle(value){
- const style=value===1||value===2?value:0
+ const style=value===1?1:0
  if(style===clockStyle)return
  if(style&&!el('markers').childElementCount)buildDial()
  clockStyle=style;dialMinute=-1;nextChange=0

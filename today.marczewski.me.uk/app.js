@@ -10,6 +10,8 @@ try{localStorage.removeItem('today.display.1');config=JSON.parse(localStorage.ge
 function apply(){
  document.body.classList.toggle('welcome',!config.id)
  zoom()
+ // Keep the dial for displays that previously showed both clocks.
+ if(config.clockStyle===2)config.clockStyle=1
  setClockStyle(config.clockStyle)
  const simple=config.focusMode===1,preview=!simple&&config.previewDay===1
  if(simple!==focusOnly||preview!==previewTomorrow)nextChange=0

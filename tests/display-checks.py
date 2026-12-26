@@ -470,44 +470,50 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.clock.run_for(1500)
         assert page.evaluate('displayHealthy(config.snapshot)')
         page.locator('#dial').click(click_count=5)
-        page.select_option('#clockStyle',index=2)
+        assert page.locator('#clockStyle option').all_text_contents()==['Digital','Analogue']
+        page.select_option('#clockStyle',index=0)
         page.select_option('#format',index=1)
         page.click('#save')
-        assert page.inner_text('#time')=='15:30'
+        assert page.inner_text('#time')=='15:30' and page.locator('#dial').is_hidden()
+        page.evaluate('storeConfig({...config,clockStyle:1})')
         for width,height in [(1024,768),(844,390),(768,1024),(600,960),(390,844),(320,568)]:
             page.set_viewport_size({'width':width,'height':height})
-            for style in [1,2]:
-                for size in [1,3]:
-                    page.evaluate('([clockStyle,size])=>storeConfig({...config,clockStyle,size})',[style,size])
-                    page.clock.run_for(100)
-                    result=page.evaluate("""()=>{
-                      const box=s=>document.querySelector(s).getBoundingClientRect()
-                      const d=box('#dial'),w=box('#weatherView'),row=box('.next'),view=box('main')
-                      return {mode:document.body.dataset.weather,diameter:Math.min(d.width,d.height),
-                        fit:row.top>=view.top-1&&row.bottom<=view.bottom+1&&view.bottom<=innerHeight+1,
-                        separate:w.left>=d.right-1||w.top>=d.bottom-1,
-                        side:el('side').scrollHeight<=el('side').clientHeight+1,
-                        date:box('#date').top>=d.bottom-1,wide:document.body.scrollWidth>innerWidth}
-                    }""")
-                    case=(width,height,style,size,result)
-                    assert result['diameter']>=140 and result['fit'] and result['side'] and result['date'], case
-                    assert result['separate'] and not result['wide'],case
-                    assert result['mode']==('3' if width>=600 and height>width else '1'),case
+            for size in [1,3]:
+                page.evaluate('size=>storeConfig({...config,size})',size)
+                page.clock.run_for(100)
+                result=page.evaluate("""()=>{
+                  const box=s=>document.querySelector(s).getBoundingClientRect()
+                  const d=box('#dial'),w=box('#weatherView'),row=box('.next'),view=box('main')
+                  return {mode:document.body.dataset.weather,diameter:Math.min(d.width,d.height),
+                    fit:row.top>=view.top-1&&row.bottom<=view.bottom+1&&view.bottom<=innerHeight+1,
+                    separate:w.left>=d.right-1||w.top>=d.bottom-1,
+                    side:el('side').scrollHeight<=el('side').clientHeight+1,
+                    date:box('#date').top>=d.bottom-1,wide:document.body.scrollWidth>innerWidth}
+                }""")
+                case=(width,height,size,result)
+                assert result['diameter']>=140 and result['fit'] and result['side'] and result['date'], case
+                assert result['separate'] and not result['wide'],case
+                assert result['mode']==('3' if width>=600 and height>width else '1'),case
         page.set_viewport_size({'width':1024,'height':768})
         page.evaluate('storeConfig({...config,clockStyle:0,size:1})')
         assert page.evaluate("config.weather===2 && document.body.dataset.weather==='2'")
-        page.evaluate('storeConfig({...config,clockStyle:2,weather:0})')
+        page.evaluate('storeConfig({...config,weather:0});localStorage.setItem(storageKey,JSON.stringify({...config,clockStyle:2}))')
         assert not page.locator('#weatherView').count()
         ctx.set_offline(True)
         page.reload()
         page.clock.set_system_time(datetime.datetime(2026,12,26,23,59,58,tzinfo=datetime.timezone.utc))
         page.clock.run_for(4000)
-        assert page.inner_text('#time')=='00:00' and page.inner_text('#weekday')=='Sunday'
+        assert page.locator('#time').is_hidden() and page.locator('#dial').is_visible()
+        assert page.get_attribute('#dial','aria-label')=='00:00' and page.inner_text('#weekday')=='Sunday'
+        page.evaluate('settings()')
+        assert page.evaluate("el('clockStyle').selectedIndex===1")
+        page.click('#save')
+        assert page.evaluate('JSON.parse(localStorage.getItem(storageKey)).clockStyle===1')
         assert page.evaluate("document.body.classList.contains('night') && displayHealthy(config.snapshot)")
         for hand in ['#hourHand','#minuteHand']:
             assert page.get_attribute(hand,'transform')=='rotate(0)'
         assert not errors,errors
-        print('PASS digital, analogue, combined, responsive weather, offline midnight and health')
+        print('PASS digital, analogue, legacy preference, responsive weather, offline midnight and health')
         ctx.close()
     if part in ('all','reliability'):
         test = browser.new_context(viewport={'width': 1024, 'height': 600}, service_workers='block', timezone_id='UTC')
