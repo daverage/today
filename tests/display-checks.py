@@ -181,6 +181,17 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         order = page.locator('article section div').all_text_contents()
         assert page.locator('.group section div').count() == 5 and page.locator('#more').is_hidden()
         assert order[:4] == ['Carer', 'Dentist', 'Dinner', 'Day 0'], order
+        # Nothing left today: tomorrow shows at any hour, says so in the largest words, and never looks like today.
+        for today_rows, said in (([], 'No plans for today'), ([[7, 8, False, 'Early', '']], ''), ([[0, 24, True, 'Bin day', '']], '')):
+            for size in (1, 3):
+                display(today_rows + [[34, 35, False, 'Dentist', ''], [38, 39, False, 'Film', '']], size=size, at=(9, 0))
+                assert page.locator('h3.tomorrow').text_content() == 'Tomorrow, Thursday'
+                assert said in page.inner_text('main') and page.locator('.current,.soon,.near').count() == 0
+                assert page.evaluate('''()=>{const h=document.querySelector('h3.tomorrow'),px=n=>parseFloat(getComputedStyle(n).fontSize)
+                  const rows=[...main.querySelectorAll('article')].filter(r=>r.dataset.id[0]==='t')
+                  return rows.length===2&&rows.every(r=>r.getBoundingClientRect().top>=h.getBoundingClientRect().bottom-1&&px(r.querySelector('section div'))<px(h))}''')
+        display([[14, 15, False, 'Lunch', ''], [34, 35, False, 'Dentist', '']], at=(9, 0))
+        assert page.locator('h3.tomorrow').count() == 0
         # Two at once are two blocks, on now or about to start.
         for start, kind in ((10, 'current'), (10.6, 'near')):
             for size in (1, 3):

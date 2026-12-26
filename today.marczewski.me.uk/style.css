@@ -135,7 +135,8 @@ article.near,.near+.details{background:var(--near);color:var(--near-ink);box-sha
 .details{padding-bottom:.4em}
 .details div{overflow-wrap:anywhere}
 
-h3.tomorrow{margin:.5em 0 0;padding:.4em 0 .2em;border-top:.12em solid var(--when);font-size:.9em;color:var(--when)}
+/* Must not be mistaken for today: a heavy line, and the largest words in the list. */
+h3.tomorrow{margin:.5em 0 0;padding:.45em 0 .15em;border-top:.16em solid var(--when);font-size:1.2em;line-height:1.1;color:var(--when)}
 #message{padding:1em 0}
 #stale,#more{flex:none;padding:.5em var(--pad);font-size:.75em}
 #stale{border-bottom:1px solid var(--line)}

@@ -15,7 +15,7 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 ## What it does
 
 - Large clock, weekday, date and time of day
-- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment gets a warm tint and an outline, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. Shows tomorrow once today is finished
+- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment gets a warm tint and an outline, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. When nothing is left today, or nothing was planned, shows tomorrow under its own heading
 - Optional weather, with what to expect for the rest of the day, such as "Rain from 1:00 pm". It can sit beside Today's plans, under the date, or beside the clock on an upright tablet, with optional clothing suggestions
 - Text is as large as you choose, easing down only when what is on now and next would not fit
 - Dims at night

@@ -130,10 +130,8 @@ function arrange(now,final){
  let turns=null
  main.append(...(group?[...timed,group]:[...allDay,...timed]),...done)
  if(!today.length)text(main,'div',empty).id='message'
- // Tomorrow appears once nothing timed is left today: after the last one, or from 5pm.
- const evening=+new Date(clock.getFullYear(),clock.getMonth(),clock.getDate(),17)
- if(now<evening)nextChange=Math.min(nextChange,evening)
- const showTomorrow=!active.length&&!upcoming.length&&(done.length>0||now>=evening)&&tomorrow.length>0
+ // Tomorrow appears whenever nothing timed is left today, under its own heading.
+ const showTomorrow=!active.length&&!upcoming.length&&tomorrow.length>0
  const overflow=()=>main.scrollHeight>main.clientHeight+1
  const addTomorrow=()=>{
    if(!showTomorrow)return
