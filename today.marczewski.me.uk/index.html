@@ -5,19 +5,64 @@
 <meta name="theme-color" content="#102945">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="apple-touch-icon" href="180.png"><link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="style.css"><title>Today</title>
+<link rel="stylesheet" href="style.css"><title>Today – a large clock and daily plans from Google Calendar</title>
+<meta name="description" content="A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your calendar.">
+<meta name="application-name" content="Today">
+<meta name="apple-mobile-web-app-title" content="Today">
+<meta name="author" content="Andrzej Marczewski">
+<link rel="canonical" href="https://today.marczewski.me.uk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Today">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://today.marczewski.me.uk/">
+<meta property="og:title" content="Today – your plans, in large readable text">
+<meta property="og:description" content="A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your calendar.">
+<meta property="og:image" content="https://today.marczewski.me.uk/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Today showing the time, the date and a list of appointments">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Today","url":"https://today.marczewski.me.uk/","description":"A large clock and today’s plans from your Google Calendar, for a tablet or spare phone. Read-only, works offline, and we keep no copy of your calendar.","applicationCategory":"LifestyleApplication","operatingSystem":"Any modern web browser","inLanguage":"en-GB","author":{"@type":"Person","name":"Andrzej Marczewski"}}</script>
 
 <body class="welcome">
 <div id="landing">
 <div class="card">
 <img src="180.png" width="68" height="68" alt="">
 <h2>Today</h2>
-<div id="welcomeText">A clear clock and today’s plans. Choose one Google calendar to show appointments and notes in large, readable text.</div>
+<div id="welcomeText">A clear clock and today’s plans. Turn a tablet or spare phone into an easy-to-read display of your Google Calendar. No new account or setup keys: just sign in with Google and choose a calendar.</div>
 <div id="picker" hidden><label>Choose your calendar<select id="calendars"></select></label>
 <button id="selectCalendar">Show this calendar</button></div>
 <button id="connect">Connect Google Calendar</button>
 <div id="notice" role="status"></div>
 <small>Use a trusted device. Anyone with access to this display can see its saved events. For full-screen use, add Today to your Home Screen before connecting.</small>
+<div class="about">
+<h3>How it works</h3>
+<ol>
+<li>Open this page on the device you want to use as the display. For full screen, add it to your Home Screen first.</li>
+<li>Connect Google Calendar and allow both read-only permissions.</li>
+<li>Choose one calendar. Leave the display open.</li>
+</ol>
+<h3>What you get</h3>
+<ul>
+<li>A large clock, the day and the date</li>
+<li>Today’s appointments and their notes</li>
+<li>Updates every 30 seconds while on screen</li>
+<li>The last saved plans if the internet drops</li>
+<li>Large text sizes and high-contrast colours</li>
+</ul>
+<h3>We don’t keep your data</h3>
+<ul>
+<li><strong>No copy of your calendar on our server.</strong> Events pass through it from Google to your device. There is no user database.</li>
+<li>Your plans and settings are saved only in this browser, so the display works offline.</li>
+<li>Your Google sign-in is kept in encrypted cookies in this browser.</li>
+<li>Access is read-only. Today cannot add, change or delete anything.</li>
+<li>No adverts or tracking. The web host may keep ordinary server logs, such as IP addresses.</li>
+</ul>
+<h3>Set it up once</h3>
+<p>Your sign-in renews itself while the display is in use, so you shouldn’t have to keep logging in.</p>
+<p>You would need to connect again if you sign out, clear the browser’s data, remove Today’s access in your Google account, leave it unused for about six months, or if Google or your organisation ends the access.</p>
+<p>Once connected, tap the time five times quickly to open settings or sign out.</p>
+</div>
 <a href="privacy.html">Privacy and data removal</a>
 </div></div>
 <header><div id="clock"><span id="time"></span><span id="period"></span></div>

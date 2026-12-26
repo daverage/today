@@ -83,3 +83,9 @@ article.pinned.short section{flex:1;min-width:0}
 .card #picker:not([hidden])~#connect{background:transparent;border:1px solid #93aabd;color:white;font-size:16px}
 #current{overflow-wrap:anywhere;margin:8px 0}
 dialog a{display:block;text-align:center;font-size:15px;color:#00554f;margin-top:10px}
+.about{margin-top:30px;border-top:1px solid #35526f}
+.about h3{font-size:22px;line-height:1.25;margin:26px 0 8px;color:#ffd15b}
+.about ul,.about ol{margin:0;padding-left:1.25em}
+.about li{margin:6px 0}
+.about p{font-size:inherit;white-space:normal;line-height:inherit;color:inherit;margin:0 0 10px}
+.about+a{display:inline-block;margin:18px 0 30px}
