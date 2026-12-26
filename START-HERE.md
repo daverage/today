@@ -1,6 +1,6 @@
-# Today 2.0 • Public Google Calendar edition
+# Setting up Today
 
-Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use a currently supported PHP version. The public folder and the private folder are siblings, as in your FTP view. This release replaces the v1 access-code system. It does not automatically transfer pairings or cached events. Keep the Android app available until the new display is working.
+Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use a currently supported PHP version. The public folder and the private folder are siblings, as in your FTP view.
 
 ## 1. Register the site once
 
@@ -12,7 +12,7 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
        https://www.googleapis.com/auth/calendar.calendarlist.readonly
        https://www.googleapis.com/auth/calendar.events.readonly
 
-   The first lists subscribed calendars so visitors can choose. The second reads titles, dates, times and descriptions to display today and cache upcoming days. The API permission covers calendars the visitor can read. The app only requests event lists for the selected calendar. Shared calendars must be in their list and grant access to event details.
+   The first lists subscribed calendars so visitors can choose. The second reads titles, dates, times, places, descriptions and invitation replies (to leave out declined events) to display today and cache upcoming days. The API permission covers calendars the visitor can read. The app only requests event lists for the selected calendar. Shared calendars must be in their list and grant access to event details.
 5. In [Clients](https://console.cloud.google.com/auth/clients), create a Web application OAuth client. Use the following exact authorised redirect URI with no trailing slash.
 
        https://today.marczewski.me.uk/callback.php
@@ -25,7 +25,6 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 - Place google-client.json inside the existing today-private folder. Ensure PHP can read it and other hosting users cannot. The app needs no database.
 - Upload the contents of today.marczewski.me.uk into the matching existing public folder. Include .htaccess on Apache or LiteSpeed if permitted, or set equivalent headers via the host. Upload sw.js last. Do not nest the folders. Ensure index.html is the default and PHP runs on the server.
 - Serve over HTTPS only. Disable CDN caching of PHP, query-string logging for callback.php where possible, analytics, third-party scripts and script rewriting on this subdomain. Never log request cookies or token payloads. Preserve POST Origin, X-Today and X-Display headers. Apply reasonable traffic limits at the hosting layer. Purge stale site files from the CDN. Reload existing displays online.
-- The old private files are ignored. Retire the old service account grant and keys once no other installation uses them. Do not replace the new api.php with the v1 path fix.
 
 ## 3. Test, then publish
 
@@ -35,6 +34,13 @@ Built for https://today.marczewski.me.uk/ on PHP 8.1+ with cURL and Sodium. Use 
 4. On iOS and Android, test from the installed Home Screen app separately. Browser and installed app storage can differ. If Google opens another browser and the callback reports an expired session, use the same normal browser tab to connect and run the display there. Do not assume installed iPad sign-in or wake lock works until tested on that device.
 5. Before a general release switch the External audience to In production and complete Google's sensitive scope verification. Prepare a video showing the consent flow, calendar picker, event display and deletion. Explain the two scopes as above. Testing-mode calendar refresh tokens expire after seven days. Reconnect test devices after production approval. Google or a Workspace administrator may still limit or revoke access.
 6. Monitor Calendar API quota as the audience grows. An always-on display checks about 2,880 times per day. For larger deployments consider notification-driven updates and throttling. This version does not run a background sync service.
+
+## 4. Prepare the tablet
+
+- Keep it plugged in and connected to Wi-Fi.
+- Turn off automatic locking. On an iPad use Settings, Display & Brightness, Auto-Lock, Never. On Android set the longest screen timeout, or use Stay awake in Developer options. Do this even if Today reports an active wake lock: Home Screen apps on older iPadOS versions, reportedly before 18.4, could still go to sleep.
+- To stop someone leaving Today by accident, use Guided Access on an iPad (Settings, Accessibility) or app pinning on Android. In Guided Access, check that its own Display Auto-Lock is also set to Never.
+- Add your name in Today's settings, so the screen can say who to ask if it stops updating.
 
 ## Troubleshooting
 

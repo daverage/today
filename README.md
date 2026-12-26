@@ -15,14 +15,14 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 ## What it does
 
 - Large clock, weekday, date and time of day
-- Marks what is on now and next, and shows tomorrow once today is finished
+- Needs no reading of labels: what is on now is one solid block of colour, or if nothing is on, what comes next is highlighted. The next appointment turns bright, with the word Soon, 15 minutes before (adjustable). What is finished is faded, crossed out and moved to the bottom. Shows tomorrow once today is finished
 - Dims at night
 - Keeps a name, message and phone number on screen, if added
 - Can alert you by email through Healthchecks.io if the display stops checking in
-- Today's appointments with their notes, all-day events first
-- When the list is too long for the screen, the next appointment is pinned to the top and finished ones can be hidden
+- Today's appointments with their places and notes. Declined invitations are left out, and long notes and links are trimmed
+- One or two all-day events come first, then what is on now and next. If space is short, now and next go above them, and three or more all-day events share one row below all the appointments. When the list is too long for the screen, finished ones can be hidden, and a line says how many more there are
 - Checks for calendar changes every 30 seconds while on screen
-- Keeps working from the last saved copy (about two weeks of events) if the connection drops
+- Keeps working from the last saved copy (about two weeks of events) if the connection drops, and says on screen when the plans are more than three hours old
 - Keeps the screen awake where the browser allows it
 - Installs to the Home Screen as an app
 
@@ -32,9 +32,11 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 2. Choose **Connect Google Calendar** and allow both read-only permissions.
 3. Pick a calendar and choose **Show this calendar**.
 
+Keep the device plugged in and turn off its automatic lock. [START-HERE.md](START-HERE.md#4-prepare-the-tablet) has the steps.
+
 The person looking at the screen never has to press anything.
 
-**To open settings, tap the time five times quickly.** From there you can add the on-screen contact details and a check-in link, or change the clock (12 or 24 hour), text size, what happens to past appointments, colours, the calendar or account, or sign out and clear the display.
+**To open settings, tap the time five times quickly.** From there you can add the on-screen contact details and a check-in link, or change the clock (12 or 24 hour), text size, how early the next appointment shows as soon, what happens to past appointments, colours, the calendar or account, or sign out and clear the display. Settings close after three minutes without a touch, and unsaved changes are lost.
 
 > Use a trusted device. Anyone who can see or touch the display can read its saved events. A calendar shared to hold only what should be shown works best.
 

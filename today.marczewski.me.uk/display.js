@@ -1,6 +1,7 @@
 
 const el=id=>document.getElementById(id), main=document.querySelector('main')
-let use24=false,data={},day='',last='',pastMode=0,today=[],tomorrow=[],empty='',nextChange=0,previous=0,chosenTheme=0,dimAtNight=true
+let use24=false,data={},day='',last='',pastMode=0,today=[],tomorrow=[],empty='',nextChange=0,previous=0,chosenTheme=0,dimAtNight=true,signInLost=false,soonFor=15*60000
+const staleAfter=3*3600000,askAfter=24*3600000
 const fmt=(d,options)=>d.toLocaleDateString('en-GB',options)
 const hour=d=>(use24?('0'+d.getHours()).slice(-2):(d.getHours()%12||12))+':'+('0'+d.getMinutes()).slice(-2)
 const period=d=>use24?'':d.getHours()<12?'am':'pm'
@@ -27,33 +28,70 @@ function addRow([a,b,all,title,note],i,base){
    if(note)text(box,'p',note)
    return row
 }
-function mark(row,label,cls){
- row.classList.add(cls);text(row.querySelector('.when'),'span',label,'tag')
+// A start time that has gone by looks wrong on what is happening now, so say when it ends instead.
+function until(end,now){
+ const e=new Date(end),n=new Date(now),day=k=>+new Date(n.getFullYear(),n.getMonth(),n.getDate()+k)
+ if(end<day(1))return 'until '+hour(e)+(use24?'':' '+period(e))
+ if(end===day(1))return 'until midnight'
+ if(end<=day(2))return 'until tomorrow'
+ return 'until '+fmt(e,end<day(7)?{weekday:'long'}:{day:'numeric',month:'short'})
+}
+// Three or more all-day events share one row, so that they are all seen.
+function groupAllDay(rows){
+ const group=text(main,'article','','group')
+ group.dataset.id='all';group.dataset.count=rows.length
+ text(group,'div','All day','when')
+ const box=text(group,'section','')
+ for(const row of rows){text(box,'div',row.querySelector('section div').textContent);row.remove()}
+ return group
+}
+// Leaves room for the line saying how many more there are.
+function fits(node){
+ el('more').textContent='1 more today';el('more').hidden=false
+ const ok=node.getBoundingClientRect().bottom<=main.getBoundingClientRect().bottom+1
+ el('more').hidden=true
+ return ok
 }
 function layout(now){
  const oldScroll=main.scrollTop
  const oldPin=main.querySelector('.pinned')?.dataset.id
  nextChange=Infinity
  main.replaceChildren()
- const done=[],active=[],upcoming=[],clock=new Date(now)
+ main.style.flex=el('more').style.flex='';el('more').hidden=true
+ const done=[],allDay=[],active=[],upcoming=[],clock=new Date(now)
  for(const [i,event] of today.entries()){
    const [a,b,all]=event
    const row=addRow(event,i,clock)
-   if(all)continue
+   if(all){allDay.push(row);continue}
    const end=Math.max(a,b)
    if(end<=now){
      done.push(row);row.classList.add('past')
    }else if(a>now){
-     upcoming.push([row,a]);nextChange=Math.min(nextChange,a)
+     upcoming.push([row,a]);nextChange=Math.min(nextChange,a-soonFor>now?a-soonFor:a)
    }else{
-     active.push(row);nextChange=Math.min(nextChange,end)
+     active.push([row,end]);nextChange=Math.min(nextChange,end)
    }
  }
- active.forEach(row=>mark(row,'Now','current'))
+ active.forEach(([row,end])=>{
+   const when=row.querySelector('.when')
+   row.classList.add('current');when.textContent='Now';text(when,'span',until(end,now),'until')
+ })
  if(upcoming.length){
    const first=upcoming[0][1]
-   upcoming.filter(([,a])=>a===first).forEach(([row])=>mark(row,'Next','next'))
+   upcoming.filter(([,a])=>a===first).forEach(([row])=>{
+   row.classList.add('next')
+   // One thing always stands out: what is on now, or else what is coming. About to start stands out regardless.
+   const near=soonFor>0&&first-now<=soonFor
+   if(!active.length||near)row.classList.add('soon')
+   if(near){row.classList.add('near');text(row.querySelector('.when'),'span','Soon','until')}
+ })
  }
+ // One or two all-day events lead. More would crowd out appointments, so they go below them all. Finished ones go last.
+ const isNext=([row])=>row.classList.contains('next')
+ const first=[...active,...upcoming.filter(isNext)].map(([row])=>row)
+ const timed=[...first,...upcoming.filter(u=>!isNext(u)).map(([row])=>row)]
+ const group=allDay.length>2&&groupAllDay(allDay)
+ main.append(...(group?[...timed,group]:[...allDay,...timed]),...done)
  if(!today.length)text(main,'div',empty).id='message'
  // Tomorrow appears once nothing timed is left today: after the last one, or from 5pm.
  const evening=+new Date(clock.getFullYear(),clock.getMonth(),clock.getDate(),17)
@@ -71,13 +109,13 @@ function layout(now){
    done.forEach(row=>row.hidden=true)
    if(done.length&&done.length===today.length){
      const line=document.createElement('div')
-     line.id='message';line.textContent='No more plans for today'
+     line.id='message';line.textContent=staleSince(now)?'No more saved plans for today':'No more plans for today'
      main.prepend(line)
    }
  }
- const pin=upcoming[0]?.[0]||active[0]
+ const pin=first[0]
  if(pin&&overflow()){
-   main.prepend(pin)
+   if(!fits(first.at(-1)))main.prepend(...first)
    pin.classList.add('pinned')
    if(pin.offsetHeight>main.clientHeight*.48){
      const box=pin.querySelector('section'),label=box.firstElementChild,note=box.querySelector('p')
@@ -90,8 +128,59 @@ function layout(now){
      }
      if(details.childElementCount)pin.after(details)
    }
-   main.scrollTop=oldPin===pin.dataset.id?oldScroll:0
- }else main.scrollTop=0
+ }
+ main.scrollTop=0
+ // Separate rows show some of them when the shared row cannot fit whole.
+ if(group&&overflow()&&!fits(group))group.replaceWith(...allDay)
+ if(overflow())fitRows()
+ if(pin&&oldPin===pin.dataset.id)main.scrollTop=oldScroll
+}
+// Nobody may ever scroll this list, so end on a whole row and say how many are left.
+function fitRows(){
+ el('more').hidden=false
+ const top=main.getBoundingClientRect().top,limit=main.clientHeight
+ let last=null
+ for(const node of main.children){
+   if(node.hidden)continue
+   if(node.getBoundingClientRect().bottom-top>limit+1)break
+   last=node
+ }
+ while(last?.matches('h3'))last=last.previousElementSibling
+ // Keep the full height if a single item, or the pinned item's notes, cannot fit.
+ if(last&&!last.hidden&&!last.nextElementSibling?.matches('.details')){
+   main.style.flex='0 1 '+Math.ceil(last.getBoundingClientRect().bottom-top)+'px'
+   el('more').style.flex='1 0 auto'
+ }
+ countMore()
+}
+function countMore(){
+ if(el('more').hidden)return
+ const bottom=main.getBoundingClientRect().bottom
+ let now=0,next=0
+ for(const row of main.querySelectorAll('article:not(.past)')){
+   if(row.getBoundingClientRect().bottom<=bottom+2)continue
+   if(row.dataset.id[0]==='t')next++;else now+=+(row.dataset.count||1)
+ }
+ el('more').textContent=[now?now+' more today':'',next?next+' more tomorrow':''].filter(Boolean).join(', ')
+}
+let scrollBack=0
+main.addEventListener('scroll',()=>{
+ countMore();clearTimeout(scrollBack)
+ if(main.scrollTop>0)scrollBack=setTimeout(()=>{main.scrollTop=0},60000)
+})
+function staleSince(now){return data.read&&now-data.read>=staleAfter?data.read:0}
+function showStale(now){
+ const since=staleSince(now),ask=signInLost||(since&&now-since>=askAfter),who=el('contactNameView').textContent
+ const parts=[]
+ if(data.read&&ask)parts.push(who?'Please ask '+who+' to check this screen.':'This screen needs checking.')
+ if(since){
+   const d=new Date(since)
+   const on=d.toDateString()===new Date(now).toDateString()?'today':fmt(d,now-since<6*86400000?{weekday:'long'}:{day:'numeric',month:'long'})
+   parts.push('Plans last updated '+on+' at '+hour(d)+(use24?'':' '+period(d))+'.')
+ }
+ const message=parts.join(' ')
+ if(el('stale').textContent!==message)el('stale').textContent=message
+ el('stale').hidden=!message
 }
 function eventsOn(y,m,d){
  const start=+new Date(y,m,d),end=+new Date(y,m,d+1),utc=Date.UTC(y,m,d)
@@ -100,28 +189,34 @@ function eventsOn(y,m,d){
   return a<hi && Math.max(a+1,b)>lo
  }).sort((a,b)=>Number(b[2])-Number(a[2])||a[0]-b[0])
 }
-function partOfDay(h){return h<6||h>=21?'night time':h<12?'morning':h<18?'afternoon':'evening'}
+function partOfDay(h){return h>=21?'night time':h<6?'early morning':h<12?'morning':h<18?'afternoon':'evening'}
 function render(now){
  el('time').textContent=hour(now);el('period').textContent=period(now)
- const part=partOfDay(now.getHours())
- el('part').textContent=part
- const night=part==='night time'&&dimAtNight
+ const h=now.getHours()
+ el('part').textContent=partOfDay(h)
+ const night=(h<6||h>=21)&&dimAtNight
  document.body.classList.toggle('night',night)
  document.body.dataset.theme=night&&chosenTheme!==3?1:chosenTheme
- let key=now.toDateString()+now.getTimezoneOffset()
+ showStale(+now)
+ // Going stale, or recovering, rebuilds the list just as a new day does.
+ const stale=!!staleSince(+now)
+ let key=now.toDateString()+now.getTimezoneOffset()+stale
  if(day===key)return
  day=key
  el('weekday').textContent=fmt(now,{weekday:'long'})
  el('full').textContent=fmt(now,{day:'numeric',month:'long',year:'numeric'})
  const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),start=+new Date(y,m,d)
  const rows=eventsOn(y,m,d),next=eventsOn(y,m,d+1)
- const none=!data.rows?'Waiting for calendar':start<data.from||start>=data.until?'Calendar unavailable':'No plans for today'
+ const none=!data.rows?'Waiting for calendar':start<data.from||start>=data.until?'Calendar unavailable':stale?'No saved plans for today':'No plans for today'
  const state=JSON.stringify([key,use24,rows,next,rows.length?'':none])
  if(state===last)return
  today=rows;tomorrow=next;empty=none;last=state;main.replaceChildren();main.scrollTop=0
  return true
 }
-function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0){
+function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0,soon=3){
+ const before=[0,5,10,15,30,60][soon]*60000
+ if(before!==soonFor)nextChange=0
+ soonFor=before
  chosenTheme=theme;dimAtNight=night!==1
  if(pastMode!==mode||document.body.dataset.size!==String(size))nextChange=0
  pastMode=mode

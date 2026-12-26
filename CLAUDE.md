@@ -2,7 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Today is a full-screen clock and daily plan display for one Google Calendar, left running unattended on a tablet, often for someone who needs large, simple text and never touches it. Plain HTML/CSS/JS plus PHP 8.1+ (cURL, Sodium). No framework, build step, dependencies or test suite.
+Today is a full-screen clock and daily plan display for one Google Calendar, left running unattended on a tablet, often for someone who needs large, simple text and never touches it. Plain HTML/CSS/JS plus PHP 8.1+ (cURL, Sodium). No framework, build step or dependencies.
+
+The main viewers are people with dementia. The display must be understood at a glance and never need a touch: show state by look (one solid block for now, or a tinted block for what comes next when nothing is on, a bright block when it is about to start, faded and crossed out for finished), not by labels to read, and never make two things compete for attention.
 
 ## Commands
 
@@ -12,6 +14,9 @@ Run from the repository root.
 # Syntax check
 for f in today.marczewski.me.uk/*.php; do php -l "$f"; done
 for f in today.marczewski.me.uk/*.js; do node --check "$f"; done
+
+# Display and check-in tests (needs Python Playwright and Chromium)
+python3 tests/display-checks.py  # or one part: checkins, layouts, view
 
 # Serve locally
 php -S localhost:8000 -t today.marczewski.me.uk
@@ -44,9 +49,9 @@ Deployment is a manual upload, `sw.js` last (START-HERE.md).
 
 **Snapshot format**, shared by `snapshot()` in `api.php` and `display.js`: `{rows:[[startMs,endMs,allDay,title,note]],from,until,read}`. All-day events are UTC midnights and timed events are real instants; `eventsOn()` compares them differently.
 
-**Front end.** `display.js` loads first and owns rendering; `app.js` uses its globals (`el`, `show`, ...). There are no modules. `tick()` runs every second, but `layout()` rebuilds the list only when the day's data changes, `nextChange` passes, or the viewport changes. Anything new that depends on time must feed into `nextChange`.
+**Front end.** `display.js` loads first and owns rendering; `app.js` uses its globals (`el`, `show`, ...). There are no modules. `tick()` runs every second, but `layout()` rebuilds the list only when the day's data changes, `nextChange` passes, or the viewport changes. Anything new that depends on time must feed into `nextChange`, or into the `key` in `render()` as the stale flag does. When the list overflows, `fitRows()` shortens `main` to end on a whole row and `#more` counts the rest. The viewer must be able to tell when plans are old: `showStale()` says so after three hours, or at once if sign-in is lost (`signInLost`).
 
-Settings are saved as `<select>` **indexes** (`format`, `size`, `theme`, `past`, `night`), so reordering options in `index.html` changes the meaning of settings on installed displays; append instead. Theme indexes match `body[data-theme]` in `style.css`. Contact details have their own key (`today.contact.1`) so they survive reconnecting; signing out removes them.
+Settings are saved as `<select>` **indexes** (`format`, `size`, `theme`, `past`, `night`, `soon`), so reordering options in `index.html` changes the meaning of settings on installed displays; append instead. Theme indexes match `body[data-theme]` in `style.css`. Contact details have their own key (`today.contact.1`) so they survive reconnecting; signing out removes them.
 
 **Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New front-end files must be added to `files`.
 

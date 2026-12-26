@@ -3,16 +3,19 @@ const storageKey='today.display.2',contactKey='today.contact.1',dialog=el('prefs
 const contactFields=['contactName','contactPhone','contactMessage']
 let contact={}
 try{contact=JSON.parse(localStorage.getItem(contactKey)||'{}')}catch{}
+const selects=['format','size','theme','past','night','soon']
+const defaults={size:1,soon:3}
 let config={},busy=false,lock=null,error='',offlineReady=false,firstTap=0,taps=0
 try{localStorage.removeItem('today.display.1');config=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch{}
 function apply(){
  document.body.classList.toggle('welcome',!config.id)
- show(config.snapshot||{},!!config.format,config.size??1,config.theme??0,config.past??0,config.night??0)
+ show(config.snapshot||{},!!config.format,config.size??1,config.theme??0,config.past??0,config.night??0,config.soon??defaults.soon)
 }
 // Kept apart from the calendar so that signing in again does not lose it.
 function showContact(){
  for(const k of contactFields)el(k+'View').textContent=contact[k]||''
  el('contact').hidden=!contactFields.some(k=>contact[k])
+ nextChange=0;tick()
 }
 function status(){
  const stamp=config.snapshot?.read
@@ -22,13 +25,22 @@ function status(){
 function settings(){
  if(dialog.open)return
  el('current').textContent=config.name||''
- for(const k of ['format','size','theme','past','night'])el(k).selectedIndex=config[k]??(k==='size'?1:0)
+ for(const k of selects)el(k).selectedIndex=config[k]??defaults[k]??0
  for(const k of contactFields)el(k).value=contact[k]||''
  el('checkin').value=checkin
  el('autoReload').checked=config.autoReload!==false
  if(!checkin)el('checkinStatus').textContent='Off'
- status();dialog.showModal();el('cancel').focus();dialog.scrollTop=0
+ status();dialog.showModal();el('cancel').focus();dialog.scrollTop=0;stayOpen()
 }
+// Settings left open would cover the plans and pause check-ins. Time spent in
+// another tab, such as Healthchecks.io, does not count.
+let idle=0
+function stayOpen(){
+ clearTimeout(idle)
+ if(dialog.open)idle=setTimeout(()=>document.hidden?stayOpen():dialog.close(),180000)
+}
+for(const type of ['pointerdown','keydown','input','scroll'])dialog.addEventListener(type,stayOpen,{passive:true})
+document.addEventListener('visibilitychange',stayOpen)
 el('clock').addEventListener('pointerup',()=>{
  const t=performance.now()
  if(!taps||t-firstTap>2400){firstTap=t;taps=0}
@@ -127,7 +139,7 @@ function describe(e){
 }
 function reset(){
  localStorage.removeItem(checkinKey);changeLink('')
- localStorage.removeItem(storageKey);config={};error='';apply();dialog.close()
+ localStorage.removeItem(storageKey);config={};error='';signInLost=false;apply();dialog.close()
 }
 function saveSnapshot(id,result){
  if(!Array.isArray(result.rows)||!Number.isFinite(result.read)||!(result.until>result.from))throw Error()
@@ -140,10 +152,11 @@ async function sync(){
  try{
   const result=await call('sync',id)
   if(!switching&&config.id===id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id===id){
-   saveSnapshot(id,result);error='';checkIn(id,result)
+   signInLost=false;saveSnapshot(id,result);error='';checkIn(id,result)
   }
  }catch(e){
   if(e.status===409)reset()
+  if(e.status===401&&config.id===id){signInLost=true;tick()}
   error=describe(e)
  }finally{busy=false;status();readyToReload()}
 }
@@ -192,7 +205,7 @@ el('selectCalendar').onclick=async()=>{
 el('form').onsubmit=e=>{
  e.preventDefault()
  const next={...config,autoReload:el('autoReload').checked}
- for(const k of ['format','size','theme','past','night'])next[k]=el(k).selectedIndex
+ for(const k of selects)next[k]=el(k).selectedIndex
  try{
   if(!saveCheckin())return
   contact=Object.fromEntries(contactFields.map(k=>[k,el(k).value.trim()]))

@@ -21,28 +21,42 @@ function google(string $url,array $options): array {
     return json_decode($raw,true,512,JSON_THROW_ON_ERROR);
 }
 function enc(string $s): string {return rtrim(strtr(base64_encode($s),'+/','-_'),'=');}
+function declined(array $event): bool {
+    foreach($event['attendees']??[] as $person){
+        if(!empty($person['self']))return ($person['responseStatus']??'')==='declined';
+    }
+    return false;
+}
+// Where it is, then the description without links or video-call joining details.
+function note(array $event): string {
+    $text=preg_replace('~<br\s*/?>|</(?:div|li|p)>~i',"\n",$event['description']??'');
+    $text=html_entity_decode(strip_tags($text),ENT_QUOTES|ENT_HTML5,'UTF-8');
+    $text=preg_replace(['/-::~:~.*::~:~::-/s','/_{20,}.*_{20,}/s'],'',$text);
+    $text=preg_replace('~<?\bhttps?://\S+~i','',($event['location']??'')."\n".$text);
+    $text=trim(preg_replace('/\s*\n\s*/',"\n",$text));
+    if(preg_match('/^.{300}/us',$text,$start)&&$start[0]!==$text)$text=preg_replace('/\s+\S*$/u','',$start[0]).'…';
+    return $text;
+}
 function snapshot(string $calendar): array {
     $start=new DateTimeImmutable('today',new DateTimeZone('UTC'));
     $from=$start->modify('-1 day'); $until=$start->modify('+16 days');
     $args=['singleEvents'=>'true','orderBy'=>'startTime','maxResults'=>2500,
         'timeMin'=>$from->format(DATE_ATOM),'timeMax'=>$until->format(DATE_ATOM),
-        'fields'=>'nextPageToken,items(status,summary,description,start,end)'];
+        'fields'=>'nextPageToken,items(status,summary,location,description,start,end,attendees(self,responseStatus))'];
     $url='https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($calendar).'/events?';
     $rows=[];
     do {
         $page=readGoogle($url.http_build_query($args));
         if(!is_array($page['items']??null))throw new RuntimeException();
         foreach($page['items'] as $event){
-            if(($event['status']??'')==='cancelled')continue;
+            if(($event['status']??'')==='cancelled'||declined($event))continue;
             $all=isset($event['start']['date']);$field=$all?'date':'dateTime';
             $times=[];
             foreach(['start','end'] as $part){
                 if(empty($event[$part][$field]))throw new RuntimeException();
                 $times[]=(new DateTimeImmutable($event[$part][$field],new DateTimeZone('UTC')))->getTimestamp()*1000;
             }
-            $note=preg_replace('~<br\s*/?>|</(?:div|li|p)>~i',"\n",$event['description']??'');
-            $note=trim(html_entity_decode(strip_tags($note),ENT_QUOTES|ENT_HTML5,'UTF-8'));
-            $rows[]=[$times[0],$times[1],$all,$event['summary']??'Appointment',$note];
+            $rows[]=[$times[0],$times[1],$all,$event['summary']??'Appointment',note($event)];
         }
         $args['pageToken']=$page['nextPageToken']??'';
     }while($args['pageToken']!=='');
