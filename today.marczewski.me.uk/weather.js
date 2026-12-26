@@ -67,7 +67,7 @@ function placeWeather(mode,r,now,detail=2){
  const heading=document.querySelector('h1')
  // The icon is described only when its words are not beside it.
  const describe=()=>{if(!weatherBox.textContent.includes(words)){const svg=weatherBox.firstChild;svg.removeAttribute('aria-hidden');svg.setAttribute('role','img');svg.setAttribute('aria-label',words)}}
- weatherBox.replaceChildren(weatherIcon(icon))
+ replaceContent(weatherBox,weatherIcon(icon))
  document.body.dataset.weather=mode
  if(mode===1){
   heading.append(weatherBox)
@@ -139,7 +139,7 @@ function updateWeather(){drawWeather();weatherSync()}
 // Settings
 const placeText=p=>[p.name,p.admin2!==p.name&&p.admin2,p.admin1,p.country].filter(Boolean).join(', ')
 function showPlaces(found){
- places=found;el('places').replaceChildren(...found.map(p=>new Option(p.name)))
+ places=found;replaceContent(el('places'),...found.map(p=>new Option(p.name)))
  el('placesLabel').hidden=!found.length
 }
 function weatherSettings(){

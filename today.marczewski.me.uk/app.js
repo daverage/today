@@ -23,6 +23,12 @@ function zoom(){
  const content='width=device-width,initial-scale=1'+(config.id&&!dialog.open?',maximum-scale=1,user-scalable=no':'')
  if(viewportTag.content!==content)viewportTag.content=content
 }
+if(!dialog.showModal){
+ dialog.classList.add('fallback')
+ dialog.showModal=()=>{dialog.open=true;dialog.setAttribute('open','')}
+ dialog.close=()=>{dialog.open=false;dialog.removeAttribute('open');dialog.dispatchEvent(new Event('close'))}
+ dialog.addEventListener('keydown',e=>{if(e.key==='Escape')dialog.close()})
+}
 dialog.addEventListener('close',zoom)
 // Kept apart from the calendar so that signing in again does not lose it.
 // Keep just a small re-encoded image, without original file metadata.
@@ -38,7 +44,7 @@ function previewPhoto(url){
  setPhoto(el('photoPreview'),draftPhoto)
  el('photoFile').value=''
  el('removePhoto').hidden=!draftPhoto
- el('photoStatus').textContent='Saved on this device only.'
+ el('photoStatus').textContent='Saved on this device only. Replace it here if it changes.'
  el('save').disabled=false
 }
 el('removePhoto').onclick=()=>previewPhoto('')
@@ -70,8 +76,12 @@ function showContact(){
 }
 function status(){
  const stamp=config.snapshot?.read
- el('status').textContent=[error,stamp?'Last successful sync '+new Date(stamp).toLocaleString('en-GB'):''].filter(Boolean).join('\n')
- const fresh=stamp&&Date.now()-stamp<staleAfter
+ const retry=failures&&retryAt>Date.now()?'Retry at '+new Date(retryAt).toLocaleTimeString('en-GB'):''
+ el('status').textContent=[error,retry,stamp?'Last successful sync '+new Date(stamp).toLocaleString('en-GB'):''].filter(Boolean).join('\n')
+ el('retry').disabled=busy||switching
+ el('retry').textContent=busy?'Checking calendar…':'Check calendar now'
+ el('reconnect').hidden=!signInLost
+ const fresh=stamp&&!staleSince(Date.now())
  const condition=signInLost?'Sign in again':!stamp?'Waiting for calendar':!fresh?'Showing saved plans':error?'Retrying calendar sync':'Calendar up to date'
  const until=config.snapshot?.until
  const coverage=until&&until>Date.now()?' · Saved through '+fmt(new Date(new Date(until).setHours(0,0,0,0)-1),{day:'numeric',month:'long'}):''
@@ -98,6 +108,7 @@ function planOptions(){
 el('focusMode').onchange=planOptions
 function settings(){
  if(dialog.open)return
+ el('advanced').open=false
  el('current').textContent=config.name||''
  for(const k of selects)el(k).selectedIndex=config[k]??defaults[k]??0
  planOptions()
@@ -135,6 +146,8 @@ function storeConfig(next){
 const notice=el('notice')
 // An outside service emails the carer when these check-ins stop. The link never goes to our server.
 const checkinKey='today.checkin.2',checkinEvery=300000
+// Allow for network jitter when two overnight requests are five minutes apart.
+const pingTolerance=15000
 const checkinLink=/^https:\/\/hc-ping\.com\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 let checkin='',lastCheckin=0,pendingPing=null
 function currentLink(){
@@ -173,12 +186,12 @@ async function sendCheckin(test=false){
  }
 }
 function checkIn(id,snapshot){
- if(!checkin||Date.now()-lastCheckin<checkinEvery||document.hidden||dialog.open)return
+ if(!checkin||Date.now()-lastCheckin<checkinEvery-pingTolerance||document.hidden||dialog.open)return
  // Require a fresh timer tick and a paint opportunity after this particular sync.
  const beat=clockBeat,started=Date.now(),link=checkin
  setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
   if(config.id!==id||checkin!==link||switching||dialog.open||document.hidden||
-     Date.now()-started>6000||Date.now()-lastCheckin<checkinEvery||
+     Date.now()-started>6000||Date.now()-lastCheckin<checkinEvery-pingTolerance||
      JSON.parse(localStorage.getItem(storageKey)||"{}").id!==id)return
   if(clockBeat===beat||!displayHealthy(snapshot)){
    el('checkinStatus').textContent='Paused. Waiting for the clock and plans to update.'
@@ -191,7 +204,7 @@ function saveCheckin(){
  const link=el('checkin').value.trim()
  if(link&&!checkinLink.test(link)){
   el('checkinStatus').textContent='Paste the whole link, starting https://hc-ping.com/'
-  el('checkin').focus();return false
+  el('advanced').open=true;el('checkin').focus();return false
  }
  if(link)localStorage.setItem(checkinKey,JSON.stringify({id:config.id,url:link}));else localStorage.removeItem(checkinKey)
  if(link!==checkin)changeLink(link)
@@ -220,6 +233,7 @@ function describe(e){
  return e.status?e.message:'Cannot connect. Check your internet connection and retry.'
 }
 function reset(){
+ failures=lastAttempt=retryAt=quietUntil=0
  localStorage.removeItem(checkinKey);changeLink('')
  localStorage.removeItem(storageKey);config={};error='';signInLost=false;clearWeather();apply();dialog.close()
 }
@@ -227,20 +241,59 @@ function saveSnapshot(id,result){
  if(!Array.isArray(result.rows)||!Number.isFinite(result.read)||!(result.until>result.from))throw Error()
  storeConfig({...config,id,name:result.name||config.name,snapshot:result})
 }
+// Check the local clock every 30 seconds. Only contact Google when due.
+// The 15-minute approach window is independent of the visual Soon setting.
+// A longer interval only takes effect after a successful sync at the new cadence.
+let lastAttempt=0,lastInterval=0,failures=0,retryAt=0,resync=false,pollTimer=0
+function cadence(now){
+ const h=new Date(now).getHours()
+ if(config.snapshot?.rows.some(([start,end,all])=>!all&&start>now&&start-now<=900000))return 30000
+ if(h>=6&&h<21)return 120000
+ return checkin?checkinEvery:900000
+}
+function schedulePoll(){
+ clearTimeout(pollTimer)
+ if(!config.id||document.hidden||busy||switching)return
+ const now=Date.now(),due=failures?retryAt:lastAttempt+Math.min(lastInterval,cadence(now))
+ // Recheck the approach window and day/night transitions even on quiet nights.
+ pollTimer=setTimeout(poll,Math.min(30000,Math.max(0,due-now)))
+}
+function poll(){
+ if(document.hidden||!config.id||busy)return
+ const now=Date.now()
+ if(!lock&&navigator.wakeLock)wake()
+ if(!switching&&(now<lastAttempt||now>=(failures?retryAt:lastAttempt+Math.min(lastInterval,cadence(now)))))return sync()
+ schedulePoll()
+}
+function synced(){
+ failures=retryAt=0
+ const now=Date.now()
+ lastInterval=cadence(now)
+ quietUntil=lastInterval>=staleAfter?now+lastInterval+30000:0
+}
 async function sync(){
  if(busy||switching||!config.id||document.hidden)return
- busy=true
+ busy=true;lastAttempt=Date.now();status()
  const id=config.id
  try{
   const result=await call('sync',id)
   if(!switching&&config.id===id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id===id){
-   signInLost=false;saveSnapshot(id,result);error='';checkIn(id,result)
+   saveSnapshot(id,result);signInLost=false;error='';synced();tick();checkIn(id,result)
   }
  }catch(e){
-  if(e.status===409)reset()
-  if(e.status===401&&config.id===id){signInLost=true;tick()}
+  if(switching||config.id!==id||JSON.parse(localStorage.getItem(storageKey)||'{}').id!==id)return
+  if(e.status===409){reset();return}
+  if(e.status===401)signInLost=true
+  failures=Math.min(failures+1,6)
+  const delay=signInLost?900000:Math.min(900000,30000*2**(failures-1))
+  retryAt=Date.now()+delay
+  quietUntil=0
   error=describe(e)
- }finally{busy=false;status();readyToReload()}
+  tick()
+ }finally{
+  busy=false;status();readyToReload()
+  if(resync){resync=false;sync()}else schedulePoll()
+ }
 }
 async function start(){
  if(switching)return
@@ -249,14 +302,15 @@ async function start(){
  try{
   const {url}=await call('start')
   reset();location.assign(url)
- }catch(e){switching=false;error=notice.textContent=describe(e);status()}
+ }catch(e){switching=false;schedulePoll();error=notice.textContent=describe(e);status()}
 }
-el('connect').onclick=el('switch').onclick=start
+el('connect').onclick=el('switch').onclick=el('reconnect').onclick=start
+el('retry').onclick=sync
 el('forget').onclick=async()=>{
  if(!confirm('Sign out of Today and remove this display’s saved calendar?'))return
  switching=true
  try{await call('logout');localStorage.removeItem(contactKey);reset();location.replace('/')}
- catch(e){switching=false;error='Connect to the internet to sign out, or clear this site’s data in your browser.';status()}
+ catch(e){switching=false;schedulePoll();error='Connect to the internet to sign out, or clear this site’s data in your browser.';status()}
 }
 async function pick(){
  notice.textContent='Loading calendars…'
@@ -278,8 +332,8 @@ el('selectCalendar').onclick=async()=>{
  navigator.storage?.persist?.().catch(()=>{})
  try{
   const result=await call('choose',pairing,{calendar:el('calendars').value})
-  saveSnapshot(pairing,result)
-  el('calendars').replaceChildren();el('picker').hidden=true;notice.textContent=''
+  saveSnapshot(pairing,result);lastAttempt=Date.now();synced();schedulePoll();checkIn(pairing,result)
+  replaceContent(el('calendars'));el('picker').hidden=true;notice.textContent=''
   wake()
  }catch(e){notice.textContent=describe(e)}
  finally{el('selectCalendar').disabled=false}
@@ -291,21 +345,24 @@ el('form').onsubmit=e=>{
  for(const k of selects)next[k]=el(k).selectedIndex
  try{
   const place=chosenPlace()
-  if(place===false||!saveCheckin())return
+  if(place===false){el('advanced').open=true;return}
+  if(!saveCheckin())return
   next.place=place
   const updated=Object.fromEntries(contactFields.map(k=>[k,el(k).value.trim()]))
   if(draftPhoto)updated.photo=draftPhoto
   localStorage.setItem(contactKey,JSON.stringify(updated))
   contact=updated;showContact()
-  storeConfig(next);dialog.close()
+  storeConfig(next);schedulePoll();dialog.close()
  }catch{error='Cannot save settings on this device.';status()}
 }
 el('cancel').onclick=()=>dialog.close()
+let waking=false
 async function wake(){
- if(!document.hidden&&!lock&&navigator.wakeLock){
+ if(!document.hidden&&!lock&&!waking&&navigator.wakeLock){
+  waking=true
   try{lock=await navigator.wakeLock.request('screen')
    lock.onrelease=()=>{lock=null;status()}
-  }catch{}
+  }catch{}finally{waking=false}
  }
  status()
 }
@@ -377,7 +434,7 @@ function resume(){
  if(document.hidden)return
  if(config.id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id!==config.id){location.reload();return}
  apply()
- if(config.id){wake();sync()}
+ if(config.id){wake();if(busy)resync=true;else sync()}
 }
 window.addEventListener('storage',e=>{
  if(!e.key||e.key===checkinKey)changeLink(currentLink())
@@ -388,7 +445,7 @@ document.addEventListener('visibilitychange',resume)
 window.addEventListener('online',resume)
 window.addEventListener('pageshow',resume)
 document.addEventListener('pointerup',()=>{if(config.id)wake()})
-setInterval(()=>{if(!document.hidden&&config.id){wake();sync()}},30000)
+// pageshow starts the schedule, including when returning from browser history.
 showContact();apply()
 const flow=location.hash.slice(1)
 if(flow)history.replaceState(null,'','/')

@@ -63,7 +63,7 @@
 <li>A name, message and phone number always on screen, if you add them</li>
 <li>Optional: an email if the display stops updating, through a free Healthchecks.io account you set up</li>
 <li>Optional: the weather now and for the rest of the day</li>
-<li>Updates every 30 seconds while on screen</li>
+<li>Checks every two minutes during the day, more often near appointments and less often at night</li>
 <li>The last saved plans if the internet drops, with a note on screen if they are getting old</li>
 <li>Large text sizes and high-contrast colours</li>
 </ul>
@@ -100,7 +100,9 @@
 <h2 id="prefsTitle">Settings</h2>
 <p>Changes apply when you save. Settings close by themselves after three minutes without a touch, and unsaved changes are lost.</p>
 <div id="deviceStatus"><strong>This display</strong>
-<p id="localStatus"></p><p id="health"></p></div>
+<p id="localStatus"></p><p id="health"></p>
+<button type="button" id="retry">Check calendar now</button>
+<button type="button" id="reconnect" hidden>Reconnect Google Calendar</button></div>
 <div id="groups">
 <fieldset><legend>Appointments</legend>
 <label>Plans to show<select id="focusMode"><option>All of today</option><option>Now and next only</option></select></label>
@@ -117,10 +119,15 @@
 <div class="label" id="coloursLabel">Colours</div>
 <select id="theme" hidden><option>Navy and teal</option><option>Dark</option><option>Black on white</option><option>Yellow on black</option><option>Cream and plum</option><option>Dark green</option></select><div id="swatches" role="group" aria-labelledby="coloursLabel"></div>
 </fieldset>
+</div>
+<details id="advanced">
+<summary>Advanced settings</summary>
+<p>Contact and photo, weather, email alerts, calendar and app updates</p>
+<div id="extras">
 <fieldset><legend>Who to ask (optional)</legend>
 <p>Always shown on the display.</p>
 <label>Contact photo (optional)<input id="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<p id="photoStatus" role="status">Saved on this device only.</p>
+<p id="photoStatus" role="status">Saved on this device only. Replace it here if it changes.</p>
 <img id="photoPreview" hidden alt="Contact preview">
 <button type="button" id="removePhoto" hidden>Remove photo</button>
 <label>Your name<input type="text" id="contactName" maxlength="40" autocomplete="off"></label>
@@ -153,13 +160,14 @@
 <div id="current"></div>
 <button type="button" id="switch">Change calendar or Google account</button>
 <button type="button" id="forget">Sign out and clear this display</button>
-<div class="label">App updates · v20</div>
+<div class="label">App updates · v21</div>
 <label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
 <button type="button" id="updateNow" disabled>Check for updates</button>
 <p id="updateStatus" role="status">Connecting to the update service…</p>
 <a href="privacy.html">Privacy policy and terms</a>
 </fieldset>
 </div>
+</details>
 <div id="finish"><p id="status" role="status"></p>
 <div class="buttons"><button type="button" id="cancel">Close</button><button id="save">Save</button></div></div>
 </form></dialog>

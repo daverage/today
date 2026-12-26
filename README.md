@@ -25,8 +25,8 @@ A full-screen clock and today's plans, in large readable text, from one Google C
 - One or two all-day events come first, then what is on now and next. Three or more share one block. If they cannot all fit, they take turns in one row, eight seconds each
 - Nothing needs a touch, and touching moves nothing. Scrolling the plans can be turned on in settings; the list returns to the top after a minute. When the day is too full for the screen, a line says how many appointments are still to come
 - Sideways, the clock, date, weather and contact details are on the left and the plans fill the right. Upright, they are stacked. Text sizes follow the screen
-- Checks for calendar changes every 30 seconds while on screen
-- Keeps working from the last saved copy (about two weeks of events) if the connection drops, and says on screen when the plans are five minutes old or older
+- Checks for changes on opening, returning to the display and reconnecting. While visible, checks every two minutes from 6am to 9pm and every 15 minutes overnight (five with check-ins). In the 15 minutes before a saved timed appointment it checks every 30 seconds, even at night.
+- Keeps working from the last saved copy (about two weeks of events) if the connection drops, and shows when plans were last updated after five minutes without a successful daytime sync. Overnight the warning allows for the longer interval. Temporary failures retry with increasing delays up to 15 minutes. If Google revokes access, reconnect in settings.
 - Keeps the screen awake where the browser allows it
 - Installs to the Home Screen as an app
 
@@ -40,7 +40,9 @@ Keep the device plugged in and turn off its automatic lock. [START-HERE.md](STAR
 
 The person looking at the screen never has to press anything.
 
-**To open settings, tap the time five times quickly.** With a keyboard, press S five times quickly. The display summary shows calendar freshness, offline coverage, wake lock and check-in configuration. You can choose a contact photo, cropped and stored only in this browser. From there you can add the on-screen contact details and a check-in link, or change the clock (12 or 24 hour), text size, how early the next appointment shows as soon, what happens to past appointments, scrolling, colours (six schemes, each with a small preview), weather, the calendar or account, or sign out and clear the display. Settings close after three minutes without a touch, and unsaved changes are lost.
+**To open settings, tap the time five times quickly.** With a keyboard, press S five times quickly. The display summary shows calendar freshness, offline coverage, wake lock and check-in configuration. Use **Check calendar now** for a manual refresh. Choose the clock format, text size, colours and appointment options here.
+
+**Advanced settings** contains weather, email alerts, calendar selection, sign-out, app controls and contact details. A contact photo is optional. It is cropped and stored in this browser only. Replace or remove it manually when it changes. Settings close after three minutes without a touch, and unsaved changes are lost.
 
 > Use a trusted device. Anyone who can see or touch the display can read its saved events. A calendar shared to hold only what should be shown works best.
 
@@ -48,7 +50,7 @@ The person looking at the screen never has to press anything.
 
 A closed page cannot send an email, so an outside service watches for silence:
 
-1. Tap **Open Healthchecks.io** in settings and create a separate check for each display. Reusing a URL lets one healthy display mask another going offline. Set its period to 10 minutes and its grace time to how long to wait before emailing, such as 3 hours.
+1. Tap **Open Healthchecks.io** under **Advanced settings** and create a separate check for each display. Reusing a URL lets one healthy display mask another going offline. Set its period to 10 minutes and its grace time to how long to wait before emailing, such as 3 hours.
 2. Add the email address to notify there.
 3. Copy the check's ping link into Today's settings and choose **Save and test link**.
 

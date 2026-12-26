@@ -1,4 +1,9 @@
 
+// Older embedded browsers may lack replaceChildren.
+function replaceContent(node,...children){
+ if(node.replaceChildren)node.replaceChildren(...children)
+ else{node.textContent='';node.append(...children)}
+}
 const el=id=>document.getElementById(id), main=document.querySelector('main')
 let use24=false,data={},day='',last='',pastMode=0,today=[],tomorrow=[],empty='',nextChange=0,previous=0,chosenTheme=0,dimAtNight=true,signInLost=false,soonFor=15*60000,scale=1
 let focusOnly=false,previewTomorrow=false
@@ -21,7 +26,7 @@ function tick(now=new Date(),independent=false){
  if(independent){clockAt=+now;clockBeat++}
 }
 function addRow([a,b,all,title,note],i,base){
-   const row=text(main,'article',''),t=new Date(a)
+   const row=document.createElement('article'),t=new Date(a)
    row.dataset.id=i+':'+a
    const before=!all&&t.toDateString()!==base.toDateString()
    text(row,'div',all?'All day':before?'Continues':hour(t)+(use24?'':' '+period(t)),'when')
@@ -40,7 +45,7 @@ function until(end,now){
 }
 // Three or more all-day events share one row, so that they are all seen.
 function groupAllDay(rows){
- const group=text(main,'article','','group')
+ const group=document.createElement('article');group.className='group'
  group.dataset.id='all';group.dataset.count=rows.length
  text(group,'div','All day','when')
  const box=text(group,'section','')
@@ -81,7 +86,7 @@ function layout(now){
  if(best<0)best=room.indexOf(2)
  if(best<0)best=room.indexOf(1)
  if(best<0)best=steps.findIndex(s=>tryScale(s,now)>0)
- tryScale(steps.at(best),now,true)
+ tryScale(steps[best<0?steps.length-1:best],now,true)
 }
 function tryScale(s,now,final){
  document.body.style.setProperty('--scale',s)
@@ -91,7 +96,7 @@ function tryScale(s,now,final){
 // Returns 3 if what is on now, next and the all-day row fit, 2 if only now and next do, 1 if only the first does, 0 if not even that.
 function arrange(now,final){
  nextChange=Infinity
- main.replaceChildren()
+ replaceContent(main)
  main.style.flex=el('more').style.flex='';el('more').hidden=true
  const done=[],allDay=[],active=[],upcoming=[],clock=new Date(now)
  for(const [i,event] of today.entries()){
@@ -131,14 +136,14 @@ function arrange(now,final){
  let turns=null
  main.append(...(group?[...timed,group]:[...allDay,...timed]),...done)
  if(!today.length)text(main,'div',empty).id='message'
- if(focusOnly&&first.length)main.replaceChildren(...first)
+ if(focusOnly&&first.length)replaceContent(main,...first)
  const showTomorrow=previewTomorrow&&!active.length&&!upcoming.length&&tomorrow.length>0
  const overflow=()=>main.scrollHeight>main.clientHeight+1
  const addTomorrow=()=>{
    if(!showTomorrow)return
    const next=new Date(clock.getFullYear(),clock.getMonth(),clock.getDate()+1)
    text(main,'h3','Tomorrow, '+fmt(next,{weekday:'long'}),'tomorrow')
-   tomorrow.forEach((event,i)=>addRow(event,'t'+i,next).classList.add('later'))
+   tomorrow.forEach((event,i)=>{const row=addRow(event,'t'+i,next);row.classList.add('later');main.append(row)})
  }
  addTomorrow()
  if(focusOnly||pastMode===1||(pastMode===0&&overflow())){
@@ -153,8 +158,8 @@ function arrange(now,final){
  if(group&&group.isConnected&&overflow()){group.remove();turns=takeTurns(allDay)}
  let level=3
  if(pin&&overflow()){
-   if(!fits(first.at(-1)))main.prepend(...first)
-   level=fits(first.at(-1))?!turns||fits(turns)?3:2:fits(pin)?1:0
+   if(!fits(first[first.length-1]))main.prepend(...first)
+   level=fits(first[first.length-1])?!turns||fits(turns)?3:2:fits(pin)?1:0
    if(!final)return level
    pin.classList.add('pinned')
    // Notes are shortened first. Only a very long title and notes need the compact row.
@@ -199,7 +204,7 @@ function expandNotes(first){
      const later=row.matches('.later')
      if(!later&&note.scrollHeight<=note.clientHeight+1)continue
      note.style.display='-webkit-box'
-     note.style.webkitLineClamp='none'
+     note.style.webkitLineClamp='unset'
      if(edge.getBoundingClientRect().bottom<=limit)continue
      let low=later?0:row.matches('.brief')?2:3,high=Math.ceil(main.clientHeight/parseFloat(getComputedStyle(note).fontSize))+1
      while(high-low>1){
@@ -254,7 +259,9 @@ main.addEventListener('scroll',()=>{
  countMore()
  if(main.scrollTop>0)scrollIdle=setTimeout(()=>{main.scrollTop=0},60000)
 },{passive:true})
-function staleSince(now){return data.read&&now-data.read>=staleAfter?data.read:0}
+// A healthy quiet night must not show an overdue warning between scheduled checks.
+let quietUntil=0
+function staleSince(now){return data.read&&now>=Math.max(data.read+staleAfter,quietUntil)?data.read:0}
 function showStale(now){
  const since=staleSince(now),ask=signInLost||(since&&now-since>=askAfter),who=el('contactNameView').textContent
  const parts=[]
@@ -266,7 +273,8 @@ function showStale(now){
  }
  const message=parts.join(' ')
  if(el('stale').textContent!==message)el('stale').textContent=message
- el('stale').hidden=!message
+ const hidden=!message
+ if(el('stale').hidden!==hidden)el('stale').hidden=hidden
 }
 function eventsOn(y,m,d){
  const start=+new Date(y,m,d),end=+new Date(y,m,d+1),utc=Date.UTC(y,m,d)
@@ -277,12 +285,14 @@ function eventsOn(y,m,d){
 }
 function partOfDay(h){return h>=21?'night time':h<6?'early morning':h<12?'morning':h<18?'afternoon':'evening'}
 function render(now){
- el('time').textContent=hour(now);el('period').textContent=period(now)
+ const update=(id,value)=>{if(el(id).textContent!==value)el(id).textContent=value}
+ update('time',hour(now));update('period',period(now))
  const h=now.getHours()
- el('part').textContent=partOfDay(h)
+ update('part',partOfDay(h))
  const night=(h<6||h>=21)&&dimAtNight
- document.body.classList.toggle('night',night)
- document.body.dataset.theme=night&&![3,5].includes(chosenTheme)?1:chosenTheme
+ if(document.body.classList.contains('night')!==night)document.body.classList.toggle('night',night)
+ const theme=String(night&&![3,5].includes(chosenTheme)?1:chosenTheme)
+ if(document.body.dataset.theme!==theme)document.body.dataset.theme=theme
  showStale(+now)
  // Going stale, or recovering, rebuilds the list just as a new day does.
  const stale=!!staleSince(+now)
@@ -296,7 +306,7 @@ function render(now){
  const none=!data.rows?'Waiting for calendar':start<data.from||start>=data.until?'Calendar unavailable':stale?'No saved plans for today':'No plans for today'
  const state=JSON.stringify([key,use24,rows,next,rows.length?'':none])
  if(state===last)return
- today=rows;tomorrow=next;empty=none;last=state;main.replaceChildren();main.scrollTop=0
+ today=rows;tomorrow=next;empty=none;last=state;replaceContent(main);main.scrollTop=0
  return true
 }
 function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0,soon=3){
@@ -312,7 +322,7 @@ function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0,soon=3){
 // Only the independent timer proves the clock is running. show() also calls
 // tick on every sync, so counting those calls would mask a stalled timer.
 let clockBeat=0,clockAt=0,layoutComplete=false
-function clockStep(){tick(new Date(),true)}
+function clockStep(){tick(new Date(),true);if(!window.ResizeObserver)remeasure()}
 function displayHealthy(snapshot){
  const now=new Date(),age=+now-clockAt
  if(age<0||age>4000||snapshot!==data||!layoutComplete||document.hidden)return false
@@ -340,8 +350,8 @@ function remeasure(){
 // Measure after layout has settled. Changing the observed height inside the
 // observer callback can cause a resize loop when weather changes position.
 let frame=0
-new ResizeObserver(()=>{
+if(window.ResizeObserver)new ResizeObserver(()=>{
  if(!frame)frame=requestAnimationFrame(()=>{frame=0;remeasure()})
 }).observe(main)
 window.addEventListener('resize',remeasure)
-document.fonts.ready.then(()=>{nextChange=0;tick()})
+document.fonts?.ready.then(()=>{nextChange=0;tick()})
