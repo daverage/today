@@ -42,11 +42,13 @@ The person looking at the screen never has to press anything.
 
 A closed page cannot send an email, so an outside service watches for silence:
 
-1. Create a free check at [healthchecks.io](https://healthchecks.io). Set its period to 10 minutes and its grace time to how long to wait before emailing, such as 3 hours.
+1. Tap **Open Healthchecks.io** in settings and create a separate check for each display. Reusing a URL lets one healthy display mask another going offline. Set its period to 10 minutes and its grace time to how long to wait before emailing, such as 3 hours.
 2. Add the email address to notify there.
 3. Copy the check's ping link into Today's settings and choose **Save and test link**.
 
-Today calls that link about every five minutes while it is updating successfully. If it is closed, hidden, offline, switched off or signed out of Google, the calls stop and Healthchecks.io sends the email.
+Automatic check-ins run about every five minutes after a successful calendar sync. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. The manual test sends a real ping immediately. These checks cannot detect a faulty physical screen.
+
+The link belongs to this browser and calendar session. Switching accounts or calendars, signing out or resetting a mismatched session clears it. Pause the old check in Healthchecks.io if you no longer want alerts. **Upgrading from v5 requires adding the link again** because the old link had no session identifier. If it is closed, hidden, offline, switched off or signed out of Google, the calls stop and Healthchecks.io sends the email.
 
 ## Privacy
 
@@ -94,7 +96,11 @@ Earlier versions kept alert records on the server. After uploading this one, rem
 
 ### Updating
 
-When you change a cached file, raise `version` in `sw.js` so that installed displays pick up the new one.
+Tap the clock five times. Under **App updates**, choose **Check for updates** to check the deployed site now. Today also checks hourly when visible. Updates download before the display reloads. Save or close settings to allow automatic reload, or choose **Reload now** to discard unsaved changes. Turn off **Reload automatically after updates** and save if you prefer reloading manually. A fresh launch uses the latest installed version either way.
+
+These updates come from the web host. Upload the updated web files first and `sw.js` last. When changing a cached file, raise the cache version in `sw.js` and match the label in `index.html`. An existing v5 display needs its normal automatic update or a reopen online to receive the new controls.
+
+For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. The test uses a temporary site and intercepts Google Calendar and Healthchecks traffic.
 
 ## Author
 

@@ -50,7 +50,7 @@ Settings are saved as `<select>` **indexes** (`format`, `size`, `theme`, `past`,
 
 **Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New front-end files must be added to `files`.
 
-**Check-ins (email if a display stops).** The server must store nothing about users, so there are no server-side alerts. `app.js` `checkIn()` calls a user-supplied Healthchecks.io link (`today.checkin.1` in localStorage) at most every five minutes, only after a successful sync; Healthchecks.io emails when the calls stop. The link must never be sent to `api.php`. Its host is allowed in the CSP `connect-src` in `index.html`.
+**Check-ins (email if a display stops).** The server must store nothing about users, so there are no server-side alerts. `app.js` `checkIn()` calls a user-supplied Healthchecks.io link (`today.checkin.2` in localStorage) at most every five minutes, bound to the current display session after a successful sync and a fresh clock tick; Healthchecks.io emails when the calls stop. The link must never be sent to `api.php`. Its host is allowed in the CSP `connect-src` in `index.html`.
 
 ## Conventions
 
