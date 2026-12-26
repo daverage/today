@@ -25,6 +25,7 @@ function settings(){
  for(const k of ['format','size','theme','past','night'])el(k).selectedIndex=config[k]??(k==='size'?1:0)
  for(const k of contactFields)el(k).value=contact[k]||''
  el('checkin').value=checkin
+ el('autoReload').checked=config.autoReload!==false
  if(!checkin)el('checkinStatus').textContent='Off'
  status();dialog.showModal();el('cancel').focus();dialog.scrollTop=0
 }
@@ -39,27 +40,58 @@ function storeConfig(next){
 }
 const notice=el('notice')
 // An outside service emails the carer when these check-ins stop. The link never goes to our server.
-const checkinKey='today.checkin.1',checkinEvery=300000
+const checkinKey='today.checkin.2',checkinEvery=300000
 const checkinLink=/^https:\/\/hc-ping\.com\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
-let checkin='',lastCheckin=0
-try{checkin=localStorage.getItem(checkinKey)||''}catch{}
-if(!checkinLink.test(checkin))checkin=''
-async function sendCheckin(){
- const c=new AbortController(),timer=setTimeout(()=>c.abort(),15000)
+let checkin='',lastCheckin=0,pendingPing=null
+function currentLink(){
  try{
-  const r=await fetch(checkin,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:c.signal})
-  const reply=await r.text()
-  // An unknown link still answers 200, with "OK (not found)".
-  if(reply.includes('not found'))return 'Link not recognised. Copy it again from Healthchecks.io.'
-  if(!r.ok)return 'The check-in service did not accept this. Try again later.'
-  lastCheckin=Date.now()
-  return 'On. Last check-in '+new Date(lastCheckin).toLocaleTimeString('en-GB')
- }catch{return 'Could not reach the check-in service.'}
- finally{clearTimeout(timer)}
+  const saved=JSON.parse(localStorage.getItem(checkinKey)||'{}')
+  return config.id&&saved.id===config.id&&checkinLink.test(saved.url)?saved.url:''
+ }catch{return ''}
 }
-async function checkIn(){
- if(!checkin||Date.now()-lastCheckin<checkinEvery)return
- el('checkinStatus').textContent=await sendCheckin()
+// A legacy URL has no owner. Never silently assign it to a different calendar.
+try{localStorage.removeItem('today.checkin.1')}catch{}
+checkin=currentLink()
+function changeLink(link){
+ pendingPing?.abort()
+ checkin=link;lastCheckin=0
+ el('checkin').value=link
+ el('checkinStatus').textContent=link?'Saved':'Off'
+}
+async function sendCheckin(test=false){
+ const url=checkin
+ if(!url||url!==currentLink()||pendingPing||document.hidden||switching)return
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),15000)
+ pendingPing=c
+ let message='Could not reach the check-in service.'
+ try{
+  const r=await fetch(url,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:c.signal})
+  const reply=await r.text()
+  if(reply.includes('not found'))message='Link not recognised. Copy it again from Healthchecks.io.'
+  else if(!r.ok)message='The check-in service did not accept this.'
+  else if(!c.signal.aborted){
+   lastCheckin=Date.now()
+   message=test?'Link test succeeded.':'On. Last check-in '+new Date(lastCheckin).toLocaleTimeString('en-GB')
+  }
+ }catch{}finally{
+  clearTimeout(timer);pendingPing=null
+  if(url===checkin)el('checkinStatus').textContent=message
+ }
+}
+function checkIn(id,snapshot){
+ if(!checkin||Date.now()-lastCheckin<checkinEvery||document.hidden||dialog.open)return
+ // Require a fresh timer tick and a paint opportunity after this particular sync.
+ const beat=clockBeat,started=Date.now(),link=checkin
+ setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(config.id!==id||checkin!==link||switching||dialog.open||document.hidden||
+     Date.now()-started>6000||Date.now()-lastCheckin<checkinEvery||
+     JSON.parse(localStorage.getItem(storageKey)||"{}").id!==id)return
+  if(clockBeat===beat||!displayHealthy(snapshot)){
+   el('checkinStatus').textContent='Paused. Waiting for the clock and plans to update.'
+   return
+  }
+  sendCheckin()
+ })),1500)
 }
 function saveCheckin(){
  const link=el('checkin').value.trim()
@@ -67,13 +99,13 @@ function saveCheckin(){
   el('checkinStatus').textContent='Paste the whole link, starting https://hc-ping.com/'
   el('checkin').focus();return false
  }
- if(link)localStorage.setItem(checkinKey,link);else localStorage.removeItem(checkinKey)
- if(link!==checkin){checkin=link;lastCheckin=0;el('checkinStatus').textContent=link?'Saved':'Off'}
+ if(link)localStorage.setItem(checkinKey,JSON.stringify({id:config.id,url:link}));else localStorage.removeItem(checkinKey)
+ if(link!==checkin)changeLink(link)
  return true
 }
 el('checkinTest').onclick=async()=>{
  el('checkinTest').disabled=true
- try{if(saveCheckin()&&checkin){el('checkinStatus').textContent='Checking…';el('checkinStatus').textContent=await sendCheckin()}}
+ try{if(saveCheckin()&&checkin){el('checkinStatus').textContent='Checking…';await sendCheckin(true)}}
  catch{el('checkinStatus').textContent='Cannot save settings on this device.'}
  finally{el('checkinTest').disabled=false}
 }
@@ -94,6 +126,7 @@ function describe(e){
  return e.status?e.message:'Cannot connect. Check your internet connection and retry.'
 }
 function reset(){
+ localStorage.removeItem(checkinKey);changeLink('')
  localStorage.removeItem(storageKey);config={};error='';apply();dialog.close()
 }
 function saveSnapshot(id,result){
@@ -107,16 +140,16 @@ async function sync(){
  try{
   const result=await call('sync',id)
   if(!switching&&config.id===id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id===id){
-   saveSnapshot(id,result);error='';checkIn()
+   saveSnapshot(id,result);error='';checkIn(id,result)
   }
  }catch(e){
   if(e.status===409)reset()
   error=describe(e)
- }finally{busy=false;status()}
+ }finally{busy=false;status();readyToReload()}
 }
 async function start(){
  if(switching)return
- if(config.id&&!confirm('Clear this display and choose a Google account and calendar again?'))return
+ if(config.id&&!confirm('Clear this display and its check-in link, then choose a Google account and calendar again?'))return
  switching=true
  try{
   const {url}=await call('start')
@@ -127,7 +160,7 @@ el('connect').onclick=el('switch').onclick=start
 el('forget').onclick=async()=>{
  if(!confirm('Sign out of Today and remove this display’s saved calendar?'))return
  switching=true
- try{await call('logout');localStorage.removeItem(contactKey);localStorage.removeItem(checkinKey);reset();location.replace('/')}
+ try{await call('logout');localStorage.removeItem(contactKey);reset();location.replace('/')}
  catch(e){switching=false;error='Connect to the internet to sign out, or clear this site’s data in your browser.';status()}
 }
 async function pick(){
@@ -158,7 +191,7 @@ el('selectCalendar').onclick=async()=>{
 }
 el('form').onsubmit=e=>{
  e.preventDefault()
- const next={...config}
+ const next={...config,autoReload:el('autoReload').checked}
  for(const k of ['format','size','theme','past','night'])next[k]=el(k).selectedIndex
  try{
   if(!saveCheckin())return
@@ -176,21 +209,79 @@ async function wake(){
  }
  status()
 }
+const updateStatus=el('updateStatus'),updateButton=el('updateNow')
+let registration=null,reloadPending=false
+function readyToReload(){
+ if(!reloadPending||dialog.open||switching||busy||(pairing&&!config.id)||document.hidden||config.autoReload===false)return
+ location.reload()
+}
+function installed(){
+ reloadPending=true
+ updateStatus.textContent='Update ready. Save your settings before reloading.'
+ updateButton.textContent='Reload now'
+ updateButton.disabled=false
+ readyToReload()
+}
+function follow(worker){
+ updateStatus.textContent='Downloading update…'
+ updateButton.disabled=true
+ function changed(){
+  if(worker.state==='redundant'){
+   updateStatus.textContent='Update failed. Your current version still works.'
+   updateButton.disabled=false
+  }
+ }
+ worker.addEventListener('statechange',changed)
+ changed()
+}
+async function checkUpdates(){
+ if(reloadPending){
+  if(confirm('Reload Today? Unsaved settings will be lost.'))location.reload()
+  return
+ }
+ if(!registration||updateButton.disabled)return
+ updateButton.disabled=true
+ updateStatus.textContent='Checking for updates…'
+ try{
+  if(!navigator.onLine)throw Error()
+  await registration.update()
+  if(reloadPending)return
+  if(registration.installing||registration.waiting)return
+  updateStatus.textContent='Up to date. Checked at '+new Date().toLocaleTimeString('en-GB')
+ }catch{
+  updateStatus.textContent='Could not check for updates. Try again when online.'
+ }
+ updateButton.disabled=false
+}
+updateButton.onclick=checkUpdates
+dialog.addEventListener('close',readyToReload)
 if('serviceWorker' in navigator){
  let controlled=!!navigator.serviceWorker.controller
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(controlled)location.reload();controlled=true})
- navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(reg=>{
-  offlineReady=true;status()
-  setInterval(()=>{if(!document.hidden)reg.update().catch(()=>{})},3600000)
- }).catch(()=>status())
-}
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(controlled)installed()
+  controlled=true
+ })
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(reg=>{
+  registration=reg;offlineReady=true;status()
+  if(!reloadPending){
+   updateButton.disabled=false
+   updateStatus.textContent='Checks hourly while open.'
+  }
+  reg.addEventListener('updatefound',()=>{if(reg.installing)follow(reg.installing)})
+  if(reg.installing)follow(reg.installing)
+  setInterval(()=>{if(!document.hidden&&!reloadPending)checkUpdates()},3600000)
+ }).catch(()=>{updateStatus.textContent='Update service unavailable. Reopen Today online.'})
+}else updateStatus.textContent='This browser cannot install offline updates.'
 function resume(){
+ readyToReload()
  if(document.hidden)return
  if(config.id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id!==config.id){location.reload();return}
  apply()
  if(config.id){wake();sync()}
 }
-window.addEventListener('storage',e=>{if(!e.key||e.key===storageKey){
+window.addEventListener('storage',e=>{
+ if(!e.key||e.key===checkinKey)changeLink(currentLink())
+ if(!e.key||e.key===storageKey){
  if(JSON.parse(e.newValue||'{}').id!==config.id)location.reload()
 }})
 document.addEventListener('visibilitychange',resume)

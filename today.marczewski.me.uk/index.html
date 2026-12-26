@@ -85,7 +85,8 @@
 <label>Message<input type="text" id="contactMessage" maxlength="100" autocomplete="off" placeholder="Ring me any time"></label>
 </fieldset>
 <fieldset><legend>Email if this display stops (optional)</legend>
-<p>A closed page cannot send an email, so a separate service does it. Create a free check at healthchecks.io, set its period to 10 minutes and its grace time to how long you want to wait, and add your email there. Then paste its ping link here.</p>
+<p>Create a separate check for this display. Set a 10-minute period, choose the grace time and add your email there. Paste its unique ping link below. Changing calendar or account clears the link.</p>
+<a class="hc" href="https://healthchecks.io/" target="_blank" rel="noopener noreferrer">Open Healthchecks.io ↗</a>
 <label>Check-in link<input type="url" id="checkin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://hc-ping.com/…"></label>
 <button type="button" id="checkinTest">Save and test link</button>
 <p id="checkinStatus" role="status"></p></fieldset>
@@ -95,6 +96,11 @@
 <label>Past appointments<select id="past"><option>Hide when space is tight</option><option>Always hide</option><option>Keep crossed out</option></select></label>
 <label>Colours<select id="theme"><option>Navy and teal</option><option>Dark</option><option>Black on white</option><option>Yellow on black</option></select></label>
 <label>At night (9pm to 6am)<select id="night"><option>Dim the screen</option><option>Stay bright</option></select></label>
+<fieldset><legend>App updates · v6</legend>
+<label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
+<button type="button" id="updateNow" disabled>Check for updates</button>
+<p id="updateStatus" role="status">Connecting to the update service…</p>
+</fieldset>
 <p id="status" role="status"></p><p id="health"></p>
 <div class="buttons"><button type="button" id="cancel">Close</button><button id="save">Save</button></div>
 <button type="button" id="forget">Sign out and clear this display</button><a href="privacy.html">Privacy and terms</a>

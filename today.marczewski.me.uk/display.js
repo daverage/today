@@ -7,10 +7,15 @@ const period=d=>use24?'':d.getHours()<12?'am':'pm'
 function text(parent,tag,value,cls){
  const n=document.createElement(tag);n.textContent=value;n.className=cls||'';parent.appendChild(n);return n
 }
-function tick(now=new Date()){
+function tick(now=new Date(),independent=false){
  const changed=render(now)
- if(changed||+now>=nextChange||+now<previous)layout(+now)
+ if(changed||!layoutComplete||+now>=nextChange||+now<previous){
+  layoutComplete=false
+  layout(+now)
+  layoutComplete=true
+ }
  previous=+now
+ if(independent){clockAt=+now;clockBeat++}
 }
 function addRow([a,b,all,title,note],i,base){
    const row=text(main,'article',''),t=new Date(a)
@@ -123,7 +128,28 @@ function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0){
  document.body.dataset.size=size
  document.body.style.setProperty('--scale',[.86,1,1.18,1.38][size]||1)
  use24=clock24;data=snapshot;day='';tick()}
-tick();setInterval(()=>tick(),1000)
+// Only the independent timer proves the clock is running. show() also calls
+// tick on every sync, so counting those calls would mask a stalled timer.
+let clockBeat=0,clockAt=0,layoutComplete=false
+function clockStep(){tick(new Date(),true)}
+function displayHealthy(snapshot){
+ const now=new Date(),age=+now-clockAt
+ if(age<0||age>4000||snapshot!==data||!layoutComplete||document.hidden)return false
+ if(!(data.from<=+now&&+now<data.until)||el('time').textContent!==hour(now)||
+    el('period').textContent!==period(now)||el('weekday').textContent!==fmt(now,{weekday:'long'})||
+    el('full').textContent!==fmt(now,{day:'numeric',month:'long',year:'numeric'}))return false
+ const visible=node=>{
+  const r=node.getBoundingClientRect(),style=getComputedStyle(node)
+  return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&style.visibility==='visible'&&style.opacity!=='0'
+ }
+ if(!visible(el('time'))||!visible(main))return false
+ const area=main.getBoundingClientRect()
+ return [...main.children].some(row=>{
+  const r=row.getBoundingClientRect()
+  return !row.hidden&&row.textContent.trim()&&visible(row)&&r.bottom>area.top&&r.top<area.bottom
+ })
+}
+tick();setInterval(clockStep,1000)
 
 let viewport=''
 function remeasure(){
