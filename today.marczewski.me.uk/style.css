@@ -78,6 +78,13 @@ header #weatherView .words,header #weatherView .later,header #weatherView .wear{
 
 /* Who to ask */
 #contact{padding-top:1.2vh;padding-bottom:1.2vh;text-align:center;font-size:var(--info);overflow-wrap:anywhere;border-top:1px solid var(--line)}
+#contact:not([hidden]){display:flex;align-items:center;justify-content:center;gap:.5em}
+#contact>div{min-width:0}
+#face,#photoPreview{width:min(13vmin,112px);aspect-ratio:1;border-radius:50%;flex:none;object-fit:cover}
+#photoPreview{width:88px}
+#deviceStatus{background:#e3f3ee;padding:12px;border-radius:10px}
+#deviceStatus p{margin:4px 0 0}
+@media(orientation:landscape){#contact:not([hidden]){justify-content:flex-start}}
 #contactPhoneView{white-space:nowrap;margin-left:.3em;color:var(--accent);font-size:1.15em}
 #contactMessageView{font-size:.85em}
 #contactMessageView:empty{display:none}
@@ -156,14 +163,21 @@ body.night::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;backgr
 
 /* Settings */
 dialog{color:#102945;background:white;border:none;border-radius:20px;width:min(94vw,900px);max-width:none;max-height:92vh;max-height:92dvh;padding:22px 22px 0;overflow:auto;overscroll-behavior:contain;scroll-padding:16px 0 110px;font:18px/1.35 Arial,sans-serif;-webkit-user-select:text;user-select:text}
+#advanced{margin-top:16px;border-top:1px solid #c7d5db}
+#advanced summary{cursor:pointer;color:#00554f;padding:14px 0;font-size:20px;font-weight:bold}
+#advanced>p{margin-top:0}
+#advanced:not([open])>p{display:none}
+#deviceStatus button{font-weight:bold;color:#00554f}
+dialog.fallback[open]{display:block;position:fixed;inset:0;margin:auto;z-index:10;height:fit-content;box-shadow:0 0 0 100vmax #041629ba}
+dialog:not([open]){display:none}
 dialog::backdrop{background:#041629ba}
 h2{margin:0 0 10px}
 label,.label{display:block;margin-top:14px;font-weight:bold}
 input,select,button{display:block;font:inherit;font-weight:400;font-size:17px;background:white;color:inherit;border:1px solid #708395;border-radius:9px;padding:10px;width:100%;min-height:44px;margin-top:5px}
 input::placeholder{color:#66737f}
 input{-webkit-user-select:text;user-select:text}
-#groups{display:grid;gap:16px;margin-top:16px}
-@media(min-width:760px){#groups{grid-template-columns:1fr 1fr}}
+#groups,#extras{display:grid;gap:16px;margin-top:16px}
+@media(min-width:760px){#groups,#extras{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 fieldset{min-width:0;margin:0;border:1px solid #c7d5db;border-radius:12px;padding:0 16px 16px}
 legend{padding:0 6px;margin-left:-6px;font-size:20px;font-weight:bold;color:#00554f}
 dialog p{margin:10px 0 0;color:#264759;font-size:16px;line-height:1.35;white-space:pre-line}

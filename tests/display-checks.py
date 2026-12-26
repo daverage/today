@@ -1,6 +1,6 @@
 """Optional integration test. Requires Playwright for Python with Chromium.
 Uses a local copy, simulated calendar responses and intercepted check-ins.
-Runs everything, or one independent part: checkins, layouts, view or weather.
+Runs everything, or one independent part: checkins, layouts, view, weather or reliability.
 """
 import datetime
 import functools
@@ -29,7 +29,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
     errors = []
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
-    assert part in ('all', 'checkins', 'layouts', 'view', 'weather'), part
+    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'reliability'), part
     if part in ('all', 'checkins'):
         ctx = browser.new_context(viewport={'width': 844, 'height': 390})
         page = ctx.new_page()
@@ -50,6 +50,8 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert not page.evaluate('checkin')
         page.evaluate('settings()')
         assert page.locator('.hc').get_attribute('href') == 'https://healthchecks.io/'
+        assert not page.locator('#advanced').evaluate('e=>e.open')
+        page.click('#advanced summary')
         page.fill('#checkin','https://hc-ping.com/00000000-0000-0000-0000-000000000002')
         page.click('#save')
         page.evaluate('sync()')
@@ -68,6 +70,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.wait_for_timeout(1900)
         assert len(hits) == 1
         page.evaluate('settings()')
+        page.click('#advanced summary')
         ctx.set_offline(True)
         page.click('#updateNow')
         assert 'online' in page.inner_text('#updateStatus')
@@ -84,6 +87,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.wait_for_selector('#message')
         assert page.evaluate("config.id==='one' && !!checkin")
         page.evaluate('settings()')
+        page.click('#advanced summary')
         page.uncheck('#autoReload')
         page.click('#save')
         worker.write_text(worker.read_text().replace('test-v', 'manual-v'))
@@ -108,15 +112,15 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.route('**/api.php*', lambda r: r.fulfill(status=status['code'], json={'error': 'Test'}))
         page.clock.install(time=datetime.datetime(2026, 6, 10, 10, 30))
         page.goto(url)
-        def display(rows, age=0, size=1, at=(10, 30), contact=''):
+        def display(rows, age=0, size=1, at=(10, 30), contact='', preview=0):
             page.clock.set_system_time(datetime.datetime(2026, 6, 10, *at))
-            page.evaluate("""([rows,age,size,contact])=>{
+            page.evaluate("""([rows,age,size,contact,preview])=>{
               const d=new Date().setHours(0,0,0,0),h=3600000
               localStorage.setItem(contactKey,JSON.stringify({contactName:contact}))
-              localStorage.setItem(storageKey,JSON.stringify({id:'v',name:'Demo',size,snapshot:{
+              localStorage.setItem(storageKey,JSON.stringify({id:'v',name:'Demo',size,previewDay:preview,snapshot:{
                 from:d-240*h,until:d+240*h,read:Date.now()-age*h,
                 rows:rows.map(([a,b,all,t,n])=>all?[Date.UTC(2026,5,10),Date.UTC(2026,5,11),true,t,n]:[d+a*h,d+b*h,false,t,n])}}))
-            }""", [rows, age, size, contact])
+            }""", [rows, age, size, contact, preview])
             page.reload()
             page.clock.run_for(3000)
             page.wait_for_timeout(300)
@@ -181,16 +185,42 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         order = page.locator('article section div').all_text_contents()
         assert page.locator('.group section div').count() == 5 and page.locator('#more').is_hidden()
         assert order[:4] == ['Carer', 'Dentist', 'Dinner', 'Day 0'], order
-        # Nothing left today: tomorrow shows at any hour, says so in the largest words, and never looks like today.
+        # Default to today. Use extra space for instructions, and preserve the saved view.
+        display([[34, 35, False, 'Dentist', '']])
+        assert 'Dentist' not in page.inner_text('main')
+        display([[11, 12, False, 'Lunch', 'Laura is coming to take you out for lunch at the café near the park. She will bring the car round to the side entrance. Please wait inside.']])
+        assert page.eval_on_selector('article p','p=>p.scrollHeight<=p.clientHeight+1')
+        display(busy)
+        page.evaluate('settings()')
+        page.select_option('#focusMode', index=1)
+        assert page.locator('#previewLabel').is_hidden()
+        page.click('#save')
+        page.reload()
+        assert page.locator('article section div').all_text_contents()==['Carer visit','Dentist']
+        page.evaluate('settings()')
+        page.click('#advanced summary')
+        page.set_input_files('#photoFile', src / '192.png')
+        page.wait_for_selector('#photoPreview')
+        page.fill('#contactName', 'Anna')
+        page.click('#save')
+        page.reload()
+        page.wait_for_selector('#face')
+        assert page.evaluate("el('face').naturalWidth===256 && contact.photo.startsWith('data:image/jpeg;')")
+        page.evaluate('settings()')
+        page.click('#advanced summary')
+        page.click('#removePhoto')
+        page.click('#save')
+        assert page.locator('#face').is_hidden() and page.evaluate('!JSON.parse(localStorage.getItem(contactKey)).photo')
+        # Tomorrow is opt-in.
         for today_rows, said in (([], 'No plans for today'), ([[7, 8, False, 'Early', '']], ''), ([[0, 24, True, 'Bin day', '']], '')):
             for size in (1, 3):
-                display(today_rows + [[34, 35, False, 'Dentist', ''], [38, 39, False, 'Film', '']], size=size, at=(9, 0))
+                display(today_rows + [[34, 35, False, 'Dentist', ''], [38, 39, False, 'Film', '']], size=size, at=(9, 0), preview=1)
                 assert page.locator('h3.tomorrow').text_content() == 'Tomorrow, Thursday'
                 assert said in page.inner_text('main') and page.locator('.current,.soon,.near').count() == 0
                 assert page.evaluate('''()=>{const h=document.querySelector('h3.tomorrow'),px=n=>parseFloat(getComputedStyle(n).fontSize)
                   const rows=[...main.querySelectorAll('article')].filter(r=>r.dataset.id[0]==='t')
                   return rows.length===2&&rows.every(r=>r.getBoundingClientRect().top>=h.getBoundingClientRect().bottom-1&&px(r.querySelector('section div'))<px(h))}''')
-        display([[14, 15, False, 'Lunch', ''], [34, 35, False, 'Dentist', '']], at=(9, 0))
+        display([[14, 15, False, 'Lunch', ''], [34, 35, False, 'Dentist', '']], at=(9, 0), preview=1)
         assert page.locator('h3.tomorrow').count() == 0
         # Two at once are two blocks, on now or about to start.
         for start, kind in ((10, 'current'), (10.6, 'near')):
@@ -285,10 +315,10 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         ends = page.evaluate('''()=>{const d=(...a)=>+new Date(2026,5,...a),n=d(10,10)
           return [d(11),d(11,9),d(13,9),d(20)].map(e=>until(e,n))}''')
         assert ends == ['until midnight', 'until tomorrow', 'until Saturday', 'until 20 Jun'], ends
-        display([], age=1)
+        display([], age=0)
         assert page.locator('#stale').is_hidden() and page.inner_text('#message') == 'No plans for today'
-        page.clock.run_for(2 * H + 60000)
-        assert 'Plans last updated today at 9:30 am.' == page.inner_text('#stale'), page.inner_text('#stale')
+        page.clock.run_for(5 * 60000)
+        assert 'Plans last updated today at 10:30 am.' == page.inner_text('#stale'), page.inner_text('#stale')
         assert page.inner_text('#message') == 'No saved plans for today'
         display([], age=48, contact='Anna')
         assert page.inner_text('#stale').startswith('Please ask Anna to check this screen. Plans last updated Monday')
@@ -341,6 +371,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
             rows:[[d+10*h,d+11*h,false,'Carer visit','Sarah'],[d+12*h,d+13*h,false,'Dentist','Bring the letter'],[d+15*h,d+16*h,false,'Lunch','']]}})}''')
         assert not asked and page.locator('#weatherView').count() == 0
         page.evaluate('settings()')
+        page.click('#advanced summary')
         page.select_option('select#weather', index=1)
         page.click('#save')
         assert page.locator('#prefs').is_visible() and 'needs a town' in page.inner_text('#placeStatus')
@@ -410,5 +441,110 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.evaluate('!localStorage.getItem(weatherKey)') and page.locator(box).count() == 0
         assert not errors, errors
         print('PASS weather places, positions, outlook, failures and privacy')
+    if part in ('all','reliability'):
+        test = browser.new_context(viewport={'width': 1024, 'height': 600}, service_workers='block', timezone_id='UTC')
+        tab = test.new_page()
+        tab.on('pageerror', lambda e: errors.append(str(e)))
+        tab.set_default_timeout(6000)
+        tab.add_init_script("""delete Element.prototype.replaceChildren
+        delete Array.prototype.at
+        delete HTMLDialogElement.prototype.showModal
+        delete HTMLDialogElement.prototype.close
+        delete window.ResizeObserver
+        delete Navigator.prototype.wakeLock
+        """)
+        tab.route('**/api.php*', lambda r: r.fulfill(status=503,json={'error':'offline'}))
+        tab.goto(url)
+        tab.evaluate("""()=>{
+          const now=Date.now()
+          storeConfig({id:'long',snapshot:{from:now-86400000,until:now+14*86400000,read:now,rows:[]}})
+          settings()
+        }""")
+        assert tab.locator('#prefs').is_visible() and tab.locator('#photoFile').is_hidden()
+        tab.click('#cancel')
+        tab.evaluate("""async()=>{
+          const t=Date.UTC(2026,0,1,10)
+          const assert=(ok,hint)=>{if(!ok)throw Error(hint)}
+          const realNow=Date.now
+          let now=t,calls=0
+          Date.now=()=>now
+          call=async()=>{
+            calls++
+            return {from:t-86400000,until:t+14*86400000,read:now,rows:[[t+3600000,t+7200000,false,'Lunch','Wait inside']]}
+          }
+          await sync()
+          assert(cadence(t)===120000&&cadence(t+2700000)===30000,'day/near')
+          assert(cadence(t+43200000)===900000,'night')
+          checkin='test'
+          assert(cadence(t+43200000)===300000,'monitored night')
+          checkin=''
+          now+=119999;await poll();assert(calls===1,'too early')
+          now++;await poll();assert(calls===2,'due')
+          const saved=config.snapshot,good=call
+          call=async()=>{throw Error('offline')}
+          for(const delay of [30,60,120,240,480,900,900]){
+            await sync()
+            assert(retryAt-now===delay*1000&&config.snapshot===saved,'retry '+delay)
+            now=retryAt
+          }
+          call=good
+          window.dispatchEvent(new Event('online'))
+          await Promise.resolve()
+          assert(!failures&&config.snapshot.read===now,'online recovery')
+          call=async()=>{throw Object.assign(Error('expired'),{status:401})}
+          await sync()
+          assert(signInLost&&!el('reconnect').hidden&&config.snapshot.read===now,'revoked')
+          call=good
+          now=t+43200000
+          await sync()
+          assert(!signInLost&&!staleSince(now+899999),'quiet night')
+          clearTimeout(pollTimer)
+          Date.now=realNow
+        }""")
+        # Accelerate the local clock by stepping over idle periods. Sample retained
+        # JS heap and DOM after GC, with a fresh 14-day snapshot at each sync.
+        session = test.new_cdp_session(tab)
+        session.send('Performance.enable')
+        tab.evaluate("""()=>{
+          const NativeDate=window.Date
+          let now=Date.UTC(2026,0,1),requests=0
+          window.Date=class extends NativeDate{
+            constructor(...args){super(...(args.length?args:[now]))}
+            static now(){return now}
+          }
+          const day=86400000,h=3600000
+          call=async()=>{
+            requests++
+            const d=Math.floor(now/day)*day
+            return {from:d-day,until:d+14*day,read:now,rows:Array.from({length:14},(_,i)=>
+              [d+i*day+11*h,d+i*day+12*h,false,'Lunch','Please wait inside.'])}
+          }
+          lastAttempt=0
+          window.simDay=async()=>{
+            requests=0
+            for(let i=0;i<2880;i++){
+              await poll()
+              tick(new Date(),true)
+              if(!el('stale').hidden)throw Error('false warning at '+new Date().toISOString())
+              if(i===1320&&!main.querySelector('.current'))throw Error('missed appointment')
+              now+=30000
+            }
+            clearTimeout(pollTimer)
+            return requests
+          }
+        }""")
+        samples=[]
+        for day in range(int(os.getenv('TODAY_TEST_DAYS', '7'))):
+            calls=tab.evaluate('simDay()')
+            tab.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))')
+            assert 480 <= calls <= 525, calls
+            session.send('HeapProfiler.collectGarbage')
+            metrics={m['name']:int(m['value']) for m in session.send('Performance.getMetrics')['metrics']}
+            samples.append((calls,metrics['Nodes'],metrics['JSHeapUsedSize']))
+        assert len(samples)>=2
+        assert samples[-1][1]<samples[1][1]+100 and samples[-1][2]<samples[1][2]+2000000, samples
+        assert not errors,errors
+        print('PASS fallback, retry, recovery, simulated days (calls, nodes, heap bytes)',samples)
+        test.close()
     browser.close()
     server.shutdown()
