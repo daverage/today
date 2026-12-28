@@ -40,7 +40,7 @@ Deployment is a manual upload, `sw.js` last (START-HERE.md).
 
 `today.marczewski.me.uk/` is the web root. `today-private/` is its sibling on the server and must stay outside it; PHP finds it with `dirname(__DIR__).'/today-private/...'`. It holds only `google-client.json`; `.gitignore` ignores everything there except its README.
 
-**Nothing about users is stored on the server.** This is a firm requirement and a promise made in the README, `index.html` and `privacy.html` (which also holds the terms of use). Events pass through `api.php` to the browser's localStorage. Session state lives in encrypted `__Host-today-*` cookies (`put`/`get` in `api.php`), with a key derived from the OAuth client secret, so rotating the secret signs out every display:
+**Keep calendar contents and credentials out of server storage and logs.** This is a firm requirement and a promise made in the README, `index.html` and `privacy.html`. Events pass through `api.php` to the browser's localStorage. Session state lives in encrypted `__Host-today-*` cookies (`put`/`get` in `api.php`), with a key derived from the OAuth client secret, so rotating the secret signs out every display:
 
 - `flow`: OAuth state and PKCE verifier, 10 minutes
 - `auth`: session id, refresh token and chosen calendar; 15 minutes until a calendar is chosen, then 180 days, renewed whenever the access token is refreshed
@@ -60,7 +60,7 @@ Settings are saved as `<select>` **indexes** (`clockStyle`, `focusMode`, `previe
 
 **Layout.** Sideways, `#side` (clock, weather, contact) is on the left and `#plans` on the right. Upright, `#side` is `display:contents` and everything stacks. All sizes come from the variables at the top of `style.css`, set once per orientation; do not add fixed or one-off viewport sizes. Three or more all-day events share a `.group` row, or take turns in `.turns` when that would overflow, because nobody can scroll to a hidden one.
 
-**Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New app front-end files must be added to `files`. The public OAuth branding homepage `about.html` is intentionally not cached or part of the app shell; it has no scripts. The privacy page is network-first with an offline cached fallback.
+**Offline cache.** `sw.js` is cache-first over a fixed file list. After changing any listed file, raise `version`, or installed displays never get the change. New app front-end files must be added to `files`. The public OAuth branding homepage `about.html` is intentionally not cached or part of the app shell; it has no scripts. The separate privacy and terms pages are network-first with offline cached fallbacks.
 
 **Check-ins (email if a display stops).** The server must store nothing about users, so there are no server-side alerts. `app.js` `checkIn()` calls a user-supplied Healthchecks.io link (`today.checkin.2` in localStorage) roughly every five minutes, bound to the current display session after a successful sync and a fresh clock tick; Healthchecks.io emails when the calls stop. The link must never be sent to `api.php`. Its host is allowed in the CSP `connect-src` in `index.html`.
 
@@ -68,7 +68,7 @@ Settings are saved as `<select>` **indexes** (`clockStyle`, `focusMode`, `previe
 
 ## Conventions
 
-- The live domain is hard-coded in `HOME` (`api.php`), the metadata in `index.html`, `about.html` and `privacy.html`.
+- The live domain is hard-coded in `HOME` (`api.php`), the metadata in `index.html`, `about.html`, `privacy.html` and `terms.html`.
 - Insert calendar text with `textContent` (the `text()` helper), never as HTML. The CSP allows only same-origin scripts, so no inline scripts or CDNs.
 - Interface text is plain British English; dates use `en-GB`.
 

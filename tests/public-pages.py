@@ -39,8 +39,9 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(ROOT))
             return response.read().decode('utf-8')
     about = read('/about.html')
     policy = read('/privacy.html')
+    terms = read('/terms.html')
     welcome = read('/')
-    for source in (about, policy):
+    for source in (about, policy, terms):
         page = Page(source)
         assert not any(tag in ('script', 'form', 'iframe') for tag, _ in page.tags)
         assert not any(attrs.get('http-equiv', '').lower() == 'refresh' for _, attrs in page.tags)
@@ -49,10 +50,19 @@ with ThreadingHTTPServer(('127.0.0.1', 0), partial(Handler, directory=str(ROOT))
     assert './' in Page(about).links
     assert 'about.html' in Page(welcome).links
     assert LIVE + '/privacy.html' in Page(welcome).links
-    assert {'privacy', 'remove', 'terms'} <= Page(policy).ids
+    for source in (about, welcome, policy):
+        assert LIVE + '/terms.html' in Page(source).links
+    assert LIVE + '/privacy.html' in Page(terms).links
+    assert {'privacy', 'remove'} <= Page(policy).ids
+    assert '<h1 id="privacy">Privacy policy</h1>' in policy
+    assert '<h1 id="terms">Terms of use</h1>' in terms
+    assert 'By using Today you agree' not in policy
+    for path, source in (('privacy.html',policy), ('terms.html',terms)):
+        assert ('link', {'rel':'canonical','href':LIVE+'/'+path}) in Page(source).tags
+        assert './'+path in (ROOT / 'sw.js').read_text().splitlines()[1]
     for scope in ('calendar.calendarlist.readonly', 'calendar.events.readonly'):
         assert scope in policy and scope in (ROOT / 'api.php').read_text()
-    for disclosure in ('encrypted', 'Limited Use', 'Healthchecks.io', 'Open-Meteo', 'Google Account connections'):
+    for disclosure in ('encrypts', 'HttpOnly', 'does not separately encrypt', 'hosting provider', 'AI providers', 'Limited Use', 'Healthchecks.io', 'Open-Meteo', 'Google Account connections'):
         assert disclosure in policy
     assert json.loads((ROOT / 'manifest.webmanifest').read_text())['start_url'] == './'
     print('PASS unauthenticated HTTP pages, no scripts or redirects, links, scope disclosure and unchanged app entry point')

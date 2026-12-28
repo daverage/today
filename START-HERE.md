@@ -2,13 +2,13 @@
 
 **Setting up a family tablet?** [Connect a calendar](README.md#set-up-a-display) and [prepare the tablet](#4-prepare-the-tablet). You can use the hosted app without setting up a server.
 
-**Hosting your own copy?** Use HTTPS and a supported PHP release with cURL and Sodium (minimum PHP 8.1). The examples below use today.marczewski.me.uk. For another domain, change `HOME` in `api.php`, the Google redirect URI, and the links and operator details in `index.html`, `about.html` and `privacy.html`.
+**Hosting your own copy?** Use HTTPS and a supported PHP release with cURL and Sodium (minimum PHP 8.1). The examples below use today.marczewski.me.uk. For another domain, change `HOME` in `api.php`, the Google redirect URI, and the links and operator details in `index.html`, `about.html`, `privacy.html` and `terms.html`.
 
 ## 1. Register the site once
 
 1. Go to [Google Cloud](https://console.cloud.google.com/). Select a dedicated project for Today and enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com).
 2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Configure the app name Today, a monitored support email and developer contact. Choose External as the audience. Add your own Google account under Test users first.
-3. Use the public app homepage https://today.marczewski.me.uk/about.html, privacy policy https://today.marczewski.me.uk/privacy.html and terms of service https://today.marczewski.me.uk/privacy.html#terms. Add the authorised domain marczewski.me.uk and verify ownership in Search Console. Review the supplied public privacy text before launch, including the named operator, your contact details and actual hosting and logging practices.
+3. Use the public app homepage https://today.marczewski.me.uk/about.html, privacy policy https://today.marczewski.me.uk/privacy.html and terms of service https://today.marczewski.me.uk/terms.html. Add the authorised domain marczewski.me.uk and verify the root domain in Search Console using a DNS TXT record and the project owner account. Review the supplied public privacy text before launch, including the named operator, your contact details and actual hosting and logging practices.
 4. Under Data Access request just these two scopes.
 
        https://www.googleapis.com/auth/calendar.calendarlist.readonly
@@ -39,7 +39,7 @@ The repository includes both folders. A deployment ZIP with `index.html` at its 
 
 - Back up the current release privately. Extract locally. Use SFTP, FTPS or your host's secure file manager. Do not put the ZIP in public_html.
 - Place google-client.json inside the existing today-private folder. Ensure PHP can read it and other hosting users cannot. The app needs no database.
-- Upload the contents of today.marczewski.me.uk into the matching existing public folder. Include .htaccess on Apache or LiteSpeed if permitted, or set equivalent headers via the host. Upload sw.js last. Do not nest the folders. Ensure index.html is the default and PHP runs on the server. The About page is static and does not require sign-in or JavaScript. Verify about.html and privacy.html open directly in a fresh browser before resubmitting branding verification.
+- Upload the contents of today.marczewski.me.uk into the matching existing public folder. Include .htaccess on Apache or LiteSpeed if permitted, or set equivalent headers via the host. Upload sw.js last. Do not nest the folders. Ensure index.html is the default and PHP runs on the server. The About page is static and does not require sign-in or JavaScript. Verify about.html, privacy.html and terms.html open directly in a fresh browser before resubmitting branding verification.
 - Serve over HTTPS only. Disable CDN caching of PHP, query-string logging for callback.php where possible, analytics, third-party scripts and script rewriting on this subdomain. Never log request cookies or token payloads. Preserve POST Origin, X-Today and X-Display headers. Apply reasonable traffic limits at the hosting layer. Purge stale site files from the CDN. Reload existing displays online.
 
 ## 3. Test, then publish
