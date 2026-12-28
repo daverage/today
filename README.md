@@ -76,11 +76,11 @@ The link belongs to this browser and calendar session. Switching accounts or cal
 - Weather, if turned on, comes straight from [Open-Meteo](https://open-meteo.com/) to the browser. The chosen place never goes to the Today server. Open-Meteo's free service is for non-commercial use.
 - Access is read-only. Today cannot change your calendar.
 - The app keeps no server-side calendar database. Events pass through the server to the browser. The host may keep ordinary access logs.
-- Google tokens and the chosen calendar are kept in encrypted, HttpOnly cookies, lasting up to 180 days from renewal.
+- The connection cookie is encrypted and HttpOnly and lasts up to 180 days from renewal. Offline plans in browser local storage have no additional app encryption. Clear the display on each device to remove them.
 - A check-in link, if added, is saved only in that browser, which contacts Healthchecks.io directly.
 - Signing out removes the saved copy from that device. To revoke access everywhere, remove Today in your [Google Account connections](https://myaccount.google.com/connections).
 
-The public [About page](https://today.marczewski.me.uk/about.html) explains the app and Google Calendar permissions without requiring sign-in. The full policy and terms of use are in [privacy.html](today.marczewski.me.uk/privacy.html).
+The public [About page](https://today.marczewski.me.uk/about.html) explains the app and Google Calendar permissions without requiring sign-in. Read the [privacy policy](https://today.marczewski.me.uk/privacy.html) and [terms of use](https://today.marczewski.me.uk/terms.html).
 
 ## How it works
 
@@ -96,7 +96,8 @@ today.marczewski.me.uk/   the public web folder
   api.php                 Google sign-in and calendar reading
   callback.php            where Google returns after sign-in
   about.html              public app information and Google permissions
-  privacy.html            privacy policy and terms of use
+  privacy.html            privacy policy and deletion steps
+  terms.html              terms of use
 today-private/            sits beside the web folder, never inside it
   google-client.json      your Google sign-in details, never committed
 docs/                     screenshots for this page
@@ -110,7 +111,7 @@ You need PHP 8.1 or later with cURL and Sodium, HTTPS, and a Google Cloud projec
 
 [START-HERE.md](START-HERE.md) has the full steps: registering with Google, uploading, testing and publishing.
 
-To run it on your own domain, change `HOME` at the top of `api.php`, the matching redirect URI in Google Cloud, and the domain, links and operator details in `index.html`, `about.html` and `privacy.html`.
+To run it on your own domain, change `HOME` at the top of `api.php`, the matching redirect URI in Google Cloud, and the domain, links and operator details in `index.html`, `about.html`, `privacy.html` and `terms.html`.
 
 Put your `google-client.json` in `today-private/` on the server. **Never commit it.** `.gitignore` blocks it here.
 
