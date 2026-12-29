@@ -80,6 +80,16 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.wait_for_selector('main .source')
         assert page.locator('main .source').first.inner_text()=='Office'
         assert page.locator('main article').count()==5
+        page.unroute('**/api.php*')
+        page.route('**/api.php*',lambda r:r.fulfill(status=200,content_type='text/html',body='<b>Parse error</b> private server path'))
+        page.evaluate('sync()')
+        assert 'unexpected response (HTTP 200)' in page.evaluate('error'), page.evaluate('error')
+        assert 'private server path' not in page.evaluate('error')
+        assert page.locator('main article').count()==5
+        page.unroute('**/api.php*')
+        page.route('**/api.php*',lambda r:r.fulfill(json=data))
+        page.evaluate('sync()')
+        assert not page.evaluate('error') and page.locator('main article').count()==5
         ctx.close()
         print('PASS five calendars, paired times, six themes, short names and saved plans')
     if part in ('all', 'checkins'):

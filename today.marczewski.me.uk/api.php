@@ -5,11 +5,11 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: private, no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 header('Cross-Origin-Resource-Policy: same-origin');
-function stop(int $status,string $message): never {
+function stop(int $status,string $message): void {
     http_response_code($status);
     echo json_encode(['error'=>$message]); exit;
 }
-function reconnect():never{
+function reconnect():void{
     stop(401,'Reconnect Google Calendar in settings.');
 }
 function google(string $url,array $options): array {
@@ -40,7 +40,7 @@ function note(array $event): string {
 // Keep the choice in the encrypted session. Sync never takes IDs from the browser.
 function selection(array $input):array{
     $ids=$input['calendars']??[$input['calendar']??null];
-    if(!is_array($ids)||!array_is_list($ids)||!$ids||count($ids)>5)return [];
+    if(!is_array($ids)||!$ids||count($ids)>5||array_values($ids)!==$ids)return [];
     foreach($ids as $id)if(!is_string($id)||$id==='')return [];
     if(count(array_unique($ids))!==count($ids))return [];
     $available=array_column(calendars(),'name','id');
@@ -51,7 +51,7 @@ function selection(array $input):array{
     }
     return [$ids,$names];
 }
-function snapshot(string|array $selection): array {
+function snapshot(array $selection): array {
     $start=new DateTimeImmutable('today',new DateTimeZone('UTC'));
     $from=$start->modify('-1 day'); $until=$start->modify('+16 days');
     $args=['singleEvents'=>'true','orderBy'=>'startTime','maxResults'=>2500,
@@ -59,7 +59,7 @@ function snapshot(string|array $selection): array {
         'fields'=>'nextPageToken,items(status,summary,location,description,start,end,attendees(self,responseStatus))'];
     $rows=[];
     // Finish every page of every calendar before replacing the offline copy.
-    foreach((array)$selection as $slot=>$calendar){
+    foreach($selection as $slot=>$calendar){
         $url='https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($calendar).'/events?';
         unset($args['pageToken']);
         do {
@@ -85,7 +85,7 @@ const CALLBACK=HOME.'/callback.php';
 const PERMS='https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly';
 header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
 header('Referrer-Policy: no-referrer');
-function go(string $target):never {header('Location: '.$target,true,303);exit;}
+function go(string $target):void {header('Location: '.$target,true,303);exit;}
 function cookieName(string $k):string{return '__Host-today-'.$k;}
 function drop(string $k):void{
     setcookie(cookieName($k),'',['path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax','expires'=>1]);
@@ -149,7 +149,7 @@ function calendars():array{
     }while($params['pageToken']!=='');
     return $list;
 }
-function reply(array $value):never{echo json_encode($value,JSON_THROW_ON_ERROR);exit;}
+function reply(array $value):void{echo json_encode($value,JSON_THROW_ON_ERROR);exit;}
 $callback=defined('TODAY_RETURN');
 try{
     if(!$callback){
@@ -203,7 +203,7 @@ try{
         put('auth',$session,180*86400);
         reply($data+['name'=>$names[0],'names'=>$names]);
     }
-    if($action==='sync'&&isset($session['calendar']))reply(snapshot($session['calendar']));
+    if($action==='sync'&&isset($session['calendar']))reply(snapshot((array)$session['calendar']));
     stop(400,'Please choose a calendar again.');
 }catch(Throwable $e){
     if($callback)go('/#failed');

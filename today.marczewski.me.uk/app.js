@@ -240,14 +240,24 @@ async function call(action,id='',payload={}){
   const r=await fetch('./api.php?action='+action,{method:'POST',cache:'no-store',redirect:'error',
    headers:{'Content-Type':'application/json','X-Today':'2','X-Display':id},
    body:JSON.stringify(payload),signal:c.signal})
-  const data=await r.json()
+  // Some hosts return an HTML error page with status 200. Never display that response.
+  let data
+  try{data=await r.json()}catch(e){
+   if(e.name!=='SyntaxError')throw e
+  }
+  if(!data||typeof data!=='object'||Array.isArray(data)){
+   throw Object.assign(new Error('Today’s server returned an unexpected response (HTTP '+r.status+'). Please contact the site owner.'),{status:r.status})
+  }
   if(!r.ok)throw Object.assign(new Error(data.error||'Please try again.'),{status:r.status})
   return data
  }finally{clearTimeout(timer)}
 }
 function describe(e){
  if(e.name==='QuotaExceededError')return 'Storage full. Free space and reconnect.'
- return e.status?e.message:'Cannot connect. Check your internet connection and retry.'
+ if(e.status)return e.message
+ if(e.name==='AbortError')return 'Today’s server took too long to respond. Please try again.'
+ if(e.name==='TypeError')return navigator.onLine===false?'This device appears to be offline. Check its connection.':'Could not reach Today’s server. Please try again.'
+ return 'Today could not load the calendar data. Please try again.'
 }
 function reset(){
  failures=lastAttempt=retryAt=quietUntil=0
@@ -332,7 +342,7 @@ el('forget').onclick=async()=>{
  if(!confirm('Sign out of Today and remove this display’s saved calendar?'))return
  switching=true
  try{await call('logout');localStorage.removeItem(contactKey);reset();location.replace('/')}
- catch(e){switching=false;schedulePoll();error='Connect to the internet to sign out, or clear this site’s data in your browser.';status()}
+ catch(e){switching=false;schedulePoll();error='Could not sign out. '+describe(e);status()}
 }
 // Slot order follows the order of selection, independent of Google's list order.
 const picked=[]
@@ -448,13 +458,13 @@ async function checkUpdates(){
  updateButton.disabled=true
  updateStatus.textContent='Checking for updates…'
  try{
-  if(!navigator.onLine)throw Error()
+  if(navigator.onLine===false)throw Error()
   await registration.update()
   if(reloadPending)return
   if(registration.installing||registration.waiting)return
   updateStatus.textContent='Up to date. Checked at '+new Date().toLocaleTimeString('en-GB')
  }catch{
-  updateStatus.textContent='Could not check for updates. Try again when online.'
+  updateStatus.textContent=navigator.onLine===false?'Could not check for updates. Try again when online.':'Could not check for updates. Try again later.'
  }
  updateButton.disabled=false
 }
