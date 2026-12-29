@@ -348,7 +348,7 @@ function saveSnapshot(id,result,replacing=false){
     if(config.refresh&&result.priorSlots){
       next.refresh={...config.refresh,rates:result.priorSlots.map(slot=>config.refresh.rates[slot]||0)}
     }
-    for(const k of [...selects,'autoReload','settingsButton','place'])if(k in config)next[k]=config[k]
+    for(const k of [...selects,'autoReload','settingsButton','place','lowHours'])if(k in config)next[k]=config[k]
    }
    if(result.accounts)next.accounts=result.accounts
    const used=new Set()
@@ -375,7 +375,7 @@ function timings(){
 }
 function rateSelect(select,minutes,allowDefault){
  replaceContent(select)
- if(allowDefault)select.add(new Option('Use day and night settings','0'))
+ if(allowDefault)select.add(new Option('Use normal and low-use hours','0'))
  for(const m of intervals){
    if(!allowDefault&&m>120)continue
    select.add(new Option(m<60?m+' minutes':m===60?'1 hour':m/60+' hours',String(m)))
@@ -386,15 +386,44 @@ function chosenRates(){
  return {day:+el('dayRate').value,night:+el('nightRate').value,boost:el('boost').checked,
    rates:[...el('rates').querySelectorAll('select')].map(node=>+node.value)}
 }
+const defaultHours={start:'21:00',end:'06:00'}
+function minutesOfDay(value){
+ const [hours,minutes]=value.split(':').map(Number)
+ return hours*60+minutes
+}
+function lowDuration(hours){
+ return (minutesOfDay(hours.end)-minutesOfDay(hours.start)+1440)%1440
+}
+function lowUseAt(now,hours=config.lowHours||defaultHours){
+ const date=new Date(now),local=date.getHours()*60+date.getMinutes()
+ return (local-minutesOfDay(hours.start)+1440)%1440<lowDuration(hours)
+}
+function readHours(){
+ const start=el('lowStart').value,end=el('lowEnd').value
+ if(![start,end].every(t=>/^([01]\d|2[0-3]):[0-5]\d$/.test(t)))return null
+ return {start,end}
+}
 function estimate(){
+ const hours=readHours()
+ if(!hours){
+   el('windowSummary').textContent='Enter both times to save.'
+   el('estimate').textContent=''
+   return
+ }
+ const low=lowDuration(hours)
+ el('nightRate').disabled=!low
+ el('windowSummary').textContent=!low?'Matching times turn low-use hours off.':hours.start+' to '+hours.end+(hours.start>hours.end?' the next day.':'.')
  const {day,night,rates,boost}=chosenRates()
- const calls=rates.reduce((sum,m)=>sum+(m?1440/m:900/day+540/night),0)
+ const calls=rates.reduce((sum,m)=>sum+(m?1440/m:(1440-low)/day+low/night),0)
  el('estimate').textContent='About '+Math.ceil(calls)+' Calendar event requests per day on this display.'+(boost?' Faster checks will add requests.':'')
 }
-el('refreshOptions').onchange=estimate
+el('refreshOptions').oninput=el('refreshOptions').onchange=estimate
 function refreshSettings(){
  const r=timings()
  el('refreshOptions').open=false
+ const hours=config.lowHours||defaultHours
+ el('lowStart').value=hours.start
+ el('lowEnd').value=hours.end
  rateSelect(el('dayRate'),r.day,false);rateSelect(el('nightRate'),r.night,false)
  el('boost').checked=r.boost
  replaceContent(el('rates'))
@@ -407,10 +436,11 @@ function refreshSettings(){
 }
 let lastAttempt=0,failures=0,retryAt=0,pollTimer=0
 function cadence(now,i=0){
- const r=timings(),h=new Date(now).getHours()
+ const r=timings()
  if(r.rates[i])return r.rates[i]*minute
+ if(lowUseAt(now))return r.night*minute
  if(r.boost&&config.snapshot?.rows.some(([start,,all,,,slot=0])=>slot===i&&!all&&start>now&&start-now<=900000))return 30000
- return (h>=6&&h<21?r.day:r.night)*minute
+ return r.day*minute
 }
 function deadlines(now){
  const snap=config.snapshot
@@ -634,6 +664,12 @@ el('form').onsubmit=e=>{
  e.preventDefault()
  if(el('save').disabled)return
  const next={...config,settingsButton:el('settingsButton').checked,autoReload:el('autoReload').checked}
+ next.lowHours=readHours()
+ if(!next.lowHours){
+  el('refreshOptions').open=true;estimate()
+  el(!el('lowStart').value?'lowStart':'lowEnd').focus()
+  return
+ }
  const settingsRates=chosenRates(),was=timings()
  if(config.refresh||settingsRates.day!==was.day||settingsRates.night!==was.night||settingsRates.boost!==was.boost||settingsRates.rates.some(Boolean))next.refresh=settingsRates
  for(const k of selects)next[k]=el(k).selectedIndex

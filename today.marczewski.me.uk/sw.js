@@ -1,4 +1,4 @@
-const version='today-display-v28'
+const version='today-display-v29'
 const files=['./','./index.html','./display.js','./weather.js','./app.js','./style.css','./manifest.webmanifest','./192.png','./512.png','./180.png','./privacy.html','./terms.html']
 self.addEventListener('install',e=>e.waitUntil(caches.open(version).then(c=>c.addAll(files.map(f=>new Request(new URL(f,self.registration.scope),{cache:'reload'})))).then(()=>self.skipWaiting())))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{

@@ -56,14 +56,14 @@ The current appointment has a solid background. Notes expand into available spac
 
 Open settings to see the last successful sync, offline coverage and wake lock status. **Check calendar now** requests a fresh copy immediately.
 
-Open **Settings → Calendar refresh**. Choose separate intervals for day (6 am to 9 pm) and night. A fixed interval for an individual calendar overrides both and skips faster checks. For example, use five minutes for care appointments and 24 hours for birthdays.
+Open **Settings → Calendar refresh**. Set normal and low-use intervals. Low-use hours default to 9 pm until 6 am. Choose a different local start and end on each display. For example, choose 19:00 to 06:00 on one tablet and 23:00 to 08:00 on another. Matching times turn low-use hours off. This affects calendar checks only. The clock, saved plans and night dimming keep working as before. A fixed interval for an individual calendar overrides both and skips faster checks. For example, use five minutes for care appointments and 24 hours for birthdays.
 
-| Default | Day | Night | Faster checks before appointments |
+| Default | Normal | Low use | Faster checks before appointments |
 | --- | --- | --- | --- |
 | One calendar | 2 minutes | 15 minutes | On |
 | Two to five calendars | 15 minutes | 60 minutes | Off |
 
-With faster checks enabled, only a calendar with a timed event in the next 15 minutes is checked every 30 seconds. Each display estimates its own baseline daily event requests. Five calendars at the multiple-calendar defaults use about 345 reads a day. The estimate excludes additional result pages, sign-in, manual checks, retries and faster checks. It is not a project quota or a hard cap.
+During normal hours with faster checks enabled, only a calendar with a timed event in the next 15 minutes is checked every 30 seconds. Each display estimates its own baseline daily event requests. Five calendars at the multiple-calendar defaults use about 345 reads a day. The estimate excludes additional result pages, sign-in, manual checks, retries and faster checks. It is not a project quota or a hard cap.
 
 The clock, highlights and the transition to a new day run locally. Each calendar keeps about two weeks of saved plans after a successful sync. Changes made in Google appear at the next successful check. Returning to Today checks only calendars that are due. Failed updates show a warning and retry. Use **Check calendar now** to refresh everything immediately.
 

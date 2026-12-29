@@ -132,9 +132,18 @@
 <p id="accountHelp">Choose an account to edit its calendars. Your other calendars stay ticked. Untick any you want to remove.</p></fieldset>
 <details id="refreshOptions"><summary>Calendar refresh</summary>
 <p>Changes in Google appear at the next check. The clock and saved appointments update immediately on this device.</p>
-<label>Day · 6 am to 9 pm<select id="dayRate"></select></label>
-<label>Night · 9 pm to 6 am<select id="nightRate"></select></label>
-<label class="auto"><input id="boost" type="checkbox">Check every 30 seconds in the 15 minutes before an appointment</label>
+<label>Normal refresh interval<select id="dayRate"></select></label>
+<fieldset id="lowUse"><legend>Low-use hours</legend>
+<p>Choose when this display checks less often. Times use the device’s local clock. Plans stay visible and night dimming is unchanged.</p>
+<div class="timeRange">
+<label>Start<input id="lowStart" type="time" required></label>
+<label>End<input id="lowEnd" type="time" required></label>
+</div>
+<p id="windowSummary" role="status"></p>
+<label>Low-use refresh interval<select id="nightRate"></select></label>
+</fieldset>
+<label class="auto"><input id="boost" type="checkbox">During normal hours, check every 30 seconds in the 15 minutes before an appointment</label>
+<p>Fixed intervals below override both schedules and faster checks.</p>
 <div id="rates"></div>
 <p id="estimate" aria-live="polite"></p>
 <p>Estimate for a full day, excluding setup, retries, extra pages, manual and faster pre-appointment checks. Healthchecks does not fetch calendars.</p>
@@ -203,7 +212,7 @@
 <div id="current"></div>
 <button type="button" id="switch">Replace all calendars</button>
 <button type="button" id="forget">Sign out and clear this display</button>
-<div class="label">App updates · v28</div>
+<div class="label">App updates · v29</div>
 <label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
 <button type="button" id="updateNow" disabled>Check for updates</button>
 <p id="updateStatus" role="status">Connecting to the update service…</p>

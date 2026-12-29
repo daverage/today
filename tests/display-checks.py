@@ -113,6 +113,11 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.evaluate('settings()')
         page.click('#refreshOptions summary')
         assert '345' in page.inner_text('#estimate')
+        page.fill('#lowStart','19:00')
+        assert '315' in page.inner_text('#estimate')
+        page.fill('#lowStart','23:00')
+        assert '375' in page.inner_text('#estimate')
+        page.fill('#lowStart','21:00')
         page.locator('#rates select').first.select_option('1440')
         assert '277' in page.inner_text('#estimate')
         page.click('#save')
@@ -196,10 +201,15 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.keyboard.press('Enter')
         page.select_option('#preset',index=1)
         page.check('#settingsButton')
+        page.click('#refreshOptions summary')
+        page.fill('#lowStart','19:00')
+        page.fill('#lowEnd','07:30')
         page.select_option('#spacing',index=1)
         page.click('#save')
         assert page.evaluate("config.focusMode===1&&config.spacing===1&&config.past===1&&config.weather===0")
         page.click('#openSettings')
+        assert page.input_value('#lowStart')=='19:00' and page.input_value('#lowEnd')=='07:30'
+        assert page.evaluate("JSON.parse(localStorage.getItem(storageKey)).lowHours.start==='19:00'")
         page.click('#cancel')
         assert not errors,errors
         ctx.close()
@@ -721,6 +731,17 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
             return {from:t-86400000,until:t+14*86400000,read:now,rows:[[t+3600000,t+7200000,false,'Lunch','Wait inside']]}
           }
           await sync()
+          const evening=Date.UTC(2026,0,1,19),morning=Date.UTC(2026,0,2,6)
+          config.lowHours={start:'19:00',end:'06:00'}
+          assert(cadence(evening-1)===120000&&cadence(evening)===900000,'start boundary')
+          assert(cadence(morning-1)===900000&&cadence(morning)===120000,'end boundary')
+          config.lowHours={start:'23:00',end:'08:00'}
+          assert(cadence(evening)===120000,'later schedule')
+          config.lowHours={start:'10:00',end:'13:00'}
+          assert(cadence(t+2700000)===900000&&cadence(evening)===120000,'same-day low use beats boost')
+          config.lowHours={start:'08:00',end:'08:00'}
+          assert(cadence(morning)===120000&&!lowUseAt(evening),'disabled')
+          delete config.lowHours
           assert(cadence(t)===120000&&cadence(t+2700000)===30000,'day/near')
           assert(cadence(t+43200000)===900000,'night')
           checkin='test'

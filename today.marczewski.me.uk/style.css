@@ -340,3 +340,9 @@ main.essentials>article{flex-direction:row;align-items:baseline}
 #refreshOptions label{overflow-wrap:anywhere}
 #boost{flex:none;width:24px;height:24px;min-height:0;margin:0}
 #estimate{font-size:18px;font-weight:bold}
+
+#lowUse{margin:18px 0 6px;padding:0 12px 12px}
+#lowUse legend{font-size:18px}
+.timeRange{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:0 12px}
+.timeRange input{min-width:0;max-width:100%;color:#102945}
+#windowSummary{font-weight:bold;color:#00554f}
