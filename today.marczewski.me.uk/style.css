@@ -310,3 +310,33 @@ main.essentials .pair{gap:.42em;padding:.12em 0}
 main.essentials article.current,main.essentials article.next{font-size:.88em}
 main.essentials .when{margin-bottom:.08em}
 main.essentials>article{flex-direction:row;align-items:baseline}
+
+/* Keep the account picker separate from the sign-in introduction. */
+.picking .card>img,.picking .card>h2,.picking #welcomeText,.picking .about{display:none}
+.picking #pickerHeading{font-size:1.7em;letter-spacing:normal;margin:0}
+#picker fieldset{border:0;margin:1em 0 0;padding:0}
+#picker legend{font-size:.9em;color:#b4e5de;overflow-wrap:anywhere;padding:0;margin:0;max-width:100%}
+#picker label{display:flex;align-items:center;gap:12px;margin:8px 0;padding:12px;min-height:56px;background:#203d59;border:2px solid transparent;border-radius:10px;cursor:pointer;overflow-wrap:anywhere}
+#picker label.checked{background:#f0faf8;color:#102945;border-color:#92dbc9}
+#picker label.unavailable{opacity:.65}
+#picker label span{flex:1}
+#picker input{margin:0;width:26px;height:26px;min-height:0;flex:none;accent-color:#00665e}
+#picker b:empty{display:none}
+#pickerActions{position:sticky;bottom:0;background:#102945;padding:6px 0 12px;border-top:1px solid #708395}
+#pickerActions button,#backToPlans{margin:8px 0 0;min-height:46px}
+#pickerActions #addAnother,#backToPlans{color:white;background:transparent;border:1px solid #9ebacd}
+#pickerStatus,#missingChoice{color:#ffdf91}
+#chosenCount{font-size:.94em;margin:0}
+#connections{margin-top:16px}
+#selectedList>div{margin:10px 0;overflow-wrap:anywhere}
+#selectedList small{display:block;font-size:16px;color:#334960}
+#connections button{font-weight:bold}
+#linkAccount{background:#00665e;color:white}
+#linkAccount:disabled{opacity:.6}
+@media(max-height:480px){#pickerActions{position:static}}
+
+#refreshOptions{margin:16px 0;padding:12px;border:1px solid #c7d5db;border-radius:12px}
+#refreshOptions summary{font-weight:bold;color:#00554f;cursor:pointer}
+#refreshOptions label{overflow-wrap:anywhere}
+#boost{flex:none;width:24px;height:24px;min-height:0;margin:0}
+#estimate{font-size:18px;font-weight:bold}

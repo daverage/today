@@ -18,9 +18,9 @@ Timed appointments with the same start time appear two across where space allows
 
 ## Set up a display
 
-1. Choose up to five calendars from one Google account. Include only what you want visible. If a family member manages a calendar, give the tablet’s Google account permission to see event details and make sure the calendar appears in its list.
+1. Choose up to five calendars from one or more Google accounts. Include only what you want visible. If a family member manages a calendar, ask them to share it with your display account, or let them sign in separately on the device.
 2. Open [Today](https://today.marczewski.me.uk/) on a trusted device. For full screen, add it to the Home Screen and launch it there before signing in.
-3. Select **Connect Google Calendar**, allow both read-only permissions, tick the calendars you want and press **Show plans**.
+3. Select **Connect Google Calendar**, allow both read-only permissions, tick the calendars you want and press **Show plans**. To include another sign-in, choose **Save and add another account** first. Previously selected calendars remain ticked. The limit is five calendars in total.
 4. Keep the device plugged in, leave Today open and [check the screen lock settings](START-HERE.md#4-prepare-the-tablet). Restart the device once to check whether you need to reopen Today.
 
 **Hold the clock for a moment** or tap it five times to open settings. With a keyboard, focus the clock and press Enter or press **S** five times. You can also enable a visible Settings button. Press **Save** to keep changes. Settings close after three minutes of inactivity.
@@ -50,20 +50,22 @@ The current appointment has a solid background. Notes expand into available spac
 - **Who to ask** can show a name, phone number, short note and optional photo. The photo stays in the browser. Replace or remove it manually if it changes.
 - **Weather** is optional. Choose a town and temperature unit. A digital display uses your preferred weather position where space allows. An analogue display puts weather beside the dial on upright tablets when it fits, otherwise beside **Today’s plans**. Switching back to digital restores the saved position.
 - **Clothing suggestions** appear from 7am until 7pm local time when enabled, relevant to the forecast and there is room. The compact weather beside **Today’s plans** never includes clothing advice. To see it in landscape, choose **Digital** and **Under the date**.
-- **Calendar and app** lets you change calendars, switch Google accounts or sign out. The old plans stay saved during sign-in. Select **Keep previous plans** to cancel a change. After a successful change, set up the monitoring link again. When Today cannot confirm the same primary account, it also clears the contact, photo, weather and preferences.
+- **Google calendars** at the top of Settings lets you add an account or edit calendars. Sign in to the account you want to edit and untick unwanted calendars. **Advanced settings → Calendar and app** lets you replace all calendars or sign out. The old plans stay saved during sign-in. Select **Keep previous plans** to cancel a change. After a successful change, set up the monitoring link again. When handing the device to someone else, use Sign out and clear this display first. Adding an account to the same display keeps existing contact and display settings.
 
 ## Connection and offline use
 
 Open settings to see the last successful sync, offline coverage and wake lock status. **Check calendar now** requests a fresh copy immediately.
 
-| While Today is visible | Calendar checks |
-| --- | --- |
-| Opening, returning or reconnecting | Immediately |
-| 6am to 9pm | Every two minutes |
-| 9pm to 6am | Every 15 minutes, or five with monitoring enabled |
-| Within 15 minutes of a saved timed appointment | Every 30 seconds, including overnight |
+Open **Settings → Calendar refresh**. Choose separate intervals for day (6 am to 9 pm) and night. A fixed interval for an individual calendar overrides both and skips faster checks. For example, use five minutes for care appointments and 24 hours for birthdays.
 
-The clock uses the device’s local time. After a successful sync, about two weeks of plans are available offline. Changes made elsewhere arrive after a successful connection. If five minutes pass without a successful daytime sync, Today shows when plans were last refreshed. Overnight it allows for the longer interval. Failed requests retry with increasing delays up to 15 minutes. If Google ends access, open settings and select **Reconnect Google Calendar**.
+| Default | Day | Night | Faster checks before appointments |
+| --- | --- | --- | --- |
+| One calendar | 2 minutes | 15 minutes | On |
+| Two to five calendars | 15 minutes | 60 minutes | Off |
+
+With faster checks enabled, only a calendar with a timed event in the next 15 minutes is checked every 30 seconds. Each display estimates its own baseline daily event requests. Five calendars at the multiple-calendar defaults use about 345 reads a day. The estimate excludes additional result pages, sign-in, manual checks, retries and faster checks. It is not a project quota or a hard cap.
+
+The clock, highlights and the transition to a new day run locally. Each calendar keeps about two weeks of saved plans after a successful sync. Changes made in Google appear at the next successful check. Returning to Today checks only calendars that are due. Failed updates show a warning and retry. Use **Check calendar now** to refresh everything immediately.
 
 ### An email if the display stops
 
@@ -73,7 +75,7 @@ Healthchecks.io can email a family member if an individual display stops reporti
 2. Add the email address to notify there.
 3. Copy the check's ping link into Today's settings and choose **Save and test link**.
 
-Automatic check-ins run about every five minutes after a successful calendar sync. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. Automatic pings pause if a selected calendar fails or a current or next title or time does not fit. The manual test sends a real ping immediately and resets the alert timer. It tests delivery only. These checks cannot detect a faulty physical screen.
+Automatic check-ins run about every five minutes while saved plans are current for the chosen schedule. They do not trigger extra Google requests. Changes to Google access can only be detected at the next calendar check. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. Automatic pings pause if a selected calendar fails or a current or next title or time does not fit. The manual test sends a real ping immediately and resets the alert timer. It tests delivery only. These checks cannot detect a faulty physical screen.
 
 If the page closes, the device goes offline or Google Calendar stops syncing, check-ins stop. Healthchecks.io emails you once the check is overdue and the grace period has passed.
 

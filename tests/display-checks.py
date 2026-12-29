@@ -1,6 +1,6 @@
 """Optional integration test. Requires Playwright for Python with Chromium.
 Uses a local copy, simulated calendar responses and intercepted check-ins.
-Runs everything, or one independent part: checkins, layouts, view, weather, clock, multi or reliability.
+Runs everything, or one independent part: checkins, layouts, view, weather, clock, accounts, multi or reliability.
 """
 import datetime
 import functools
@@ -29,7 +29,54 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
     errors = []
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
-    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'clock', 'multi', 'reliability'), part
+    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'clock', 'accounts', 'multi', 'reliability'), part
+    if part in ('all','accounts'):
+        ctx=browser.new_context(viewport={'width':375,'height':750},service_workers='block')
+        page=ctx.new_page()
+        page.set_default_timeout(5000)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        chosen=[]
+        def simulate(r):
+            action=r.request.url.split('action=')[1]
+            n=len(chosen)
+            base={'read':1700000000000,'from':1,'until':4000000000000,'rows':[]}
+            if action=='list':
+                who='home' if not n or n==2 else 'office'
+                return r.fulfill(json=dict(id='s'+str(n),items=[dict(id=who+'@example.org',name=who.title(),primary=True),
+                    dict(id=who+'2',name='Shared diary')],matches=[dict(slot=0,id='home@example.org')] if n==2 else []))
+            if action=='choose':
+                body=r.request.post_data_json
+                chosen.append(body)
+                return r.fulfill(json=dict(base,names=['Home'] if not n else [None,'Office','Shared diary'],sameOwner=n>0,priorSlots=[0,None,None] if n else [None]))
+            if action=='start':
+                return r.fulfill(json={'url':url+'?round='+str(n)+'#choose'})
+            return r.fulfill(json=base)
+        page.route('**/api.php*',simulate)
+        page.goto(url+'#choose')
+        page.locator('#calendars input').first.check()
+        page.click('#addAnother')
+        page.wait_for_selector('#priorCalendars input')
+        assert page.locator('#priorCalendars input').first.is_checked()
+        assert page.is_disabled('#selectCalendar')
+        page.locator('#calendars input').first.check()
+        page.locator('#calendars input').last.check()
+        assert page.inner_text('#chosenCount')=='3 of 5 selected'
+        assert page.evaluate("el('landing').scrollWidth<=innerWidth")
+        page.click('#selectCalendar')
+        page.wait_for_selector('#clock')
+        assert chosen[-1]['order']==[0,None,None] and chosen[-1]['previous']=='s0'
+        assert page.evaluate('config.names')==['Home','Office','Shared diary']
+        page.evaluate('settings()')
+        assert 'office@example.org' in page.inner_text('#selectedList')
+        page.click('#manage')
+        page.wait_for_selector('#calendars input')
+        assert page.locator('#calendars input').first.is_checked()
+        assert page.locator('#priorCalendars input:checked').count()==2
+        page.click('#backToPlans')
+        assert page.evaluate("config.id==='s1'&&!choosing")
+        assert not errors,errors
+        ctx.close()
+        print('PASS adding an account, combined selection, editing and cancelling')
     if part in ('all','multi'):
         ctx = browser.new_context(viewport={'width':1024,'height':768},service_workers='block',timezone_id='UTC')
         page = ctx.new_page()
@@ -45,6 +92,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
                           for i,(offset,title) in enumerate(zip([-30,-30,60,60,180],['Call Jo','Visit','Lunch','Walk','Train']))])
         selected = []
         def respond(r):
+            if 'action=activate' in r.request.url:return r.fulfill(json={'ok':True})
             if 'action=list' in r.request.url:
                 return r.fulfill(json=dict(id='many',items=[dict(id=str(i),name=n) for i,n in enumerate(names)]))
             if 'action=choose' in r.request.url:
@@ -62,6 +110,25 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.wait_for_selector('main .pair')
         assert selected==list(map(str,order))
         assert page.locator('main .source').all_text_contents()==[names[i] for i in order]
+        page.evaluate('settings()')
+        page.click('#refreshOptions summary')
+        assert '345' in page.inner_text('#estimate')
+        page.locator('#rates select').first.select_option('1440')
+        assert '277' in page.inner_text('#estimate')
+        page.click('#save')
+        page.evaluate('''async()=>{
+          const original=call,calls=[]
+          call=async(action,id,payload)=>{
+            calls.push(payload.slots)
+            return {checked:payload.slots,from:1,until:4e12,read:Date.now(),rows:config.snapshot.rows.filter(r=>payload.slots.includes(r[5]))}
+          }
+          resume();resume()
+          if(calls.length)throw Error('redundant refresh')
+          config.snapshot.sources.forEach(s=>s.checkedAt-=16*minute)
+          await poll()
+          if(JSON.stringify(calls)!=='[[1,2,3,4]]'||config.snapshot.rows.length!==5)throw Error('due only')
+          call=original
+        }''')
         for theme in range(6):
             page.evaluate('i=>storeConfig({...config,theme:i})',theme)
             colours=page.locator('main .source').evaluate_all('a=>a.map(n=>getComputedStyle(n).backgroundColor)')
@@ -657,7 +724,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
           assert(cadence(t)===120000&&cadence(t+2700000)===30000,'day/near')
           assert(cadence(t+43200000)===900000,'night')
           checkin='test'
-          assert(cadence(t+43200000)===300000,'monitored night')
+          assert(cadence(t+43200000)===900000,'check-ins do not force calendar reads')
           checkin=''
           now+=119999;await poll();assert(calls===1,'too early')
           now++;await poll();assert(calls===2,'due')
@@ -724,6 +791,27 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
             samples.append((calls,metrics['Nodes'],metrics['JSHeapUsedSize']))
         assert len(samples)>=2
         assert samples[-1][1]<samples[1][1]+100 and samples[-1][2]<samples[1][2]+2000000, samples
+        totals=tab.evaluate('''async()=>{
+          clearTimeout(pollTimer)
+          const real=Date.now,initial=Date.UTC(2026,0,1)
+          let now=initial,counts=[0,0,0,0,0]
+          Date.now=()=>now
+          config={id:'long',names:['A','B','C','D','E']}
+          call=async(action,id,payload)=>{
+            const checked=payload.slots||[0,1,2,3,4]
+            for(const i of checked)counts[i]++
+            return {checked,read:now,from:initial-86400000,until:initial+14*86400000,rows:[]}
+          }
+          failures=0
+          for(let i=0;i<1440;i++){await poll();now+=60000}
+          const defaults=counts.slice()
+          config.refresh={day:15,night:60,boost:false,rates:[1440,0,0,0,0]}
+          counts.fill(0)
+          for(let i=0;i<1440;i++){await poll();now+=60000}
+          clearTimeout(pollTimer);Date.now=real
+          return [defaults,counts]
+        }''')
+        assert totals==[[69]*5,[1,69,69,69,69]],totals
         assert not errors,errors
         print('PASS fallback, retry, recovery, simulated days (calls, nodes, heap bytes)',samples)
         test.close()

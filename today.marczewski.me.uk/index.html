@@ -39,12 +39,19 @@
 <div class="card">
 <img src="180.png" width="68" height="68" alt="">
 <h2 aria-level="1">Today</h2>
-<div id="welcomeText">A clear clock and today’s plans. Turn a tablet or spare phone into an easy-to-read display of your Google Calendar. Sign in with one Google account and choose up to five calendars.</div>
+<div id="welcomeText">A clear clock and today’s plans. Turn a tablet or spare phone into an easy-to-read display of your Google Calendar. Choose up to five calendars. They can come from different Google accounts.</div>
 <div id="picker" hidden>
-<fieldset><legend>Choose up to five calendars</legend>
+<h2 id="pickerHeading" tabindex="-1">Choose calendars</h2>
+<p>Tick the calendars you want to see together. You can choose up to five across all accounts.</p>
+<fieldset id="priorGroup" hidden><legend>Already on this display</legend>
+<div id="priorCalendars"></div></fieldset>
+<fieldset id="newGroup"><legend id="accountHeading">Signed-in account</legend>
 <div id="calendars"></div></fieldset>
-<div id="chosenCount" role="status"></div>
-<button id="selectCalendar" disabled>Show plans</button></div>
+<p id="missingChoice" hidden>Some previous calendars are no longer available from this account. Saving will remove them.</p>
+<div id="pickerActions"><div id="chosenCount" role="status"></div>
+<button id="selectCalendar" disabled>Show plans</button>
+<button id="addAnother" disabled>Save and add another account</button>
+<div id="pickerStatus" role="status"></div></div></div>
 <button id="backToPlans" hidden>Keep previous plans</button>
 <button id="connect">Connect Google Calendar</button>
 <div id="notice" role="status"></div>
@@ -55,7 +62,7 @@
 <ol>
 <li>Open this page on the device you want to use as the display. For full screen, add it to your Home Screen first.</li>
 <li>Connect Google Calendar and allow both read-only permissions.</li>
-<li>Choose one to five calendars. Leave the display open.</li>
+<li>Tick the calendars you want. Choose Save and add another account to include more, or Show plans to finish.</li>
 <li>Keep the device plugged in and turn off its automatic screen lock.</li>
 </ol>
 <h3 aria-level="2">What you get</h3>
@@ -67,7 +74,7 @@
 <li>A name, message and phone number always on screen, if you add them</li>
 <li>Optional: an email if the display stops updating, through a free Healthchecks.io account you set up</li>
 <li>Optional: the weather now and for the rest of the day</li>
-<li>Checks every two minutes during the day, more often near appointments and less often at night</li>
+<li>Choose how often each calendar updates, with separate daytime and overnight settings</li>
 <li>The last saved plans if the internet drops, with a note on screen if they are getting old</li>
 <li>Large text sizes and high-contrast colours</li>
 </ul>
@@ -118,6 +125,20 @@
 <p id="localStatus"></p><p id="health"></p>
 <button type="button" id="retry">Check calendar now</button>
 <button type="button" id="reconnect" hidden>Reconnect Google Calendar</button></div>
+<fieldset id="connections"><legend>Google calendars</legend>
+<div id="selectedList"></div>
+<button type="button" id="manage">Add or change calendars</button>
+<button type="button" id="linkAccount">Add another Google account</button>
+<p id="accountHelp">Choose an account to edit its calendars. Your other calendars stay ticked. Untick any you want to remove.</p></fieldset>
+<details id="refreshOptions"><summary>Calendar refresh</summary>
+<p>Changes in Google appear at the next check. The clock and saved appointments update immediately on this device.</p>
+<label>Day · 6 am to 9 pm<select id="dayRate"></select></label>
+<label>Night · 9 pm to 6 am<select id="nightRate"></select></label>
+<label class="auto"><input id="boost" type="checkbox">Check every 30 seconds in the 15 minutes before an appointment</label>
+<div id="rates"></div>
+<p id="estimate" aria-live="polite"></p>
+<p>Estimate for a full day, excluding setup, retries, extra pages, manual and faster pre-appointment checks. Healthchecks does not fetch calendars.</p>
+</details>
 <label>Quick setup<select id="preset"><option>Keep my settings</option><option>Simple · large, now and next</option><option>Everyday · today and weather</option><option>Family · today and tomorrow</option></select></label>
 <p>Adjust any option before saving. Weather needs a town. Hold the clock to return here.</p>
 <label class="auto"><input id="settingsButton" type="checkbox">Show a Settings button</label>
@@ -180,9 +201,9 @@
 <fieldset><legend>Calendar and app</legend>
 <div class="label">Calendars</div>
 <div id="current"></div>
-<button type="button" id="switch">Change calendars or Google account</button>
+<button type="button" id="switch">Replace all calendars</button>
 <button type="button" id="forget">Sign out and clear this display</button>
-<div class="label">App updates · v27</div>
+<div class="label">App updates · v28</div>
 <label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
 <button type="button" id="updateNow" disabled>Check for updates</button>
 <p id="updateStatus" role="status">Connecting to the update service…</p>

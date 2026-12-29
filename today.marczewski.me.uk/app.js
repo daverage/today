@@ -124,6 +124,16 @@ function settings(){
  el('advanced').open=false
  el('settingsButton').checked=!!config.settingsButton
  el('preset').selectedIndex=0
+ refreshSettings()
+ const names=config.names||[config.name||'Current calendar']
+ replaceContent(el('selectedList'))
+ names.forEach((name,i)=>{
+   const row=text(el('selectedList'),'div','')
+   row.append(calendarBadge(config.labels?.[i]||name,i))
+   if(config.accounts?.[i])text(row,'small',config.accounts[i])
+ })
+ el('linkAccount').disabled=names.length>=5
+ el('accountHelp').textContent=names.length>=5?'Five calendars selected. Choose Add or change calendars to swap one.':'Sign in to edit an account. Other calendars stay ticked unless you remove them.'
  replaceContent(el('current'))
  if(config.names?.length>1){
   text(el('current'),'p','Short names appear alongside appointments. Colours follow your theme.')
@@ -233,7 +243,7 @@ function checkIn(id,snapshot){
  // Require a fresh timer tick and a paint opportunity after this particular sync.
  const beat=clockBeat,started=Date.now(),link=checkin
  setTimeout(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  if(config.id!==id||checkin!==link||choosing||switching||dialog.open||document.hidden||
+  if(failures||config.id!==id||checkin!==link||choosing||switching||dialog.open||document.hidden||
      Date.now()-started>6000||Date.now()-lastCheckin<checkinEvery-pingTolerance||
      JSON.parse(localStorage.getItem(storageKey)||"{}").id!==id)return
   if(clockBeat===beat||!displayHealthy(snapshot)){
@@ -305,31 +315,49 @@ function validRow(row,count){
 function saveSnapshot(id,result,replacing=false){
  const prior=replacing?{}:config,old=prior.snapshot
  const names=result.names||prior.names,count=names?.length||1
- const {from,until,read,failed=[]}=result
+ const {from,until,read,failed=[],expired=[]}=result
+ const checked=result.checked||Array.from({length:count},(_,i)=>i)
+ if(!Array.isArray(checked)||!checked.length||checked.some(i=>!Number.isInteger(i)||i<0||i>=count)||
+    (!old&&checked.length!==count)||!Array.isArray(expired))throw Error()
  if(!Array.isArray(result.rows)||read<0||![from,until,read].every(Number.isSafeInteger)||until<=from||
-    !Array.isArray(failed)||failed.length>=count||failed.some(i=>!Number.isInteger(i)||i<0||i>=count)||
-    !result.rows.every(row=>validRow(row,count)&&!failed.includes(row[5]??0))||
+    !Array.isArray(failed)||failed.length>=count||failed.some(i=>!checked.includes(i))||
+    !result.rows.every(row=>validRow(row,count)&&checked.includes(row[5]??0)&&!failed.includes(row[5]??0))||
     (failed.length&&(!old||replacing))||count>5||
     (names&&(!Array.isArray(names)||!names.length||names.some(n=>typeof n!=='string'))))throw Error()
  const labels=names?.map((name,i)=>{
    const label=calendarLabel(name,i)
    return prior.labels?.[i]||(names.filter((n,j)=>calendarLabel(n,j)===label).length>1?label.slice(0,21)+' '+(i+1):label)
  })
+ const received=i=>checked.includes(i)&&!failed.includes(i)
  const sources=Array.from({length:count},(_,i)=>{
-   if(!failed.includes(i))return {from,until,read}
+   if(received(i))return {from,until,read,checkedAt:Date.now()}
    const previous=old.sources?.[i]||old
-   return {from:previous.from,until:previous.until,read:previous.read}
+   return {from:previous.from,until:previous.until,read:previous.read,checkedAt:previous.checkedAt||previous.read,
+     tried:checked.includes(i)?Date.now():previous.tried}
  })
- const snapshot={sources,failed,rows:result.rows.concat(failed.length?old.rows.filter(r=>failed.includes(r[5]??0)):[]),
+ const carry=key=>[...(old?.[key]||[]).filter(i=>!checked.includes(i)),...(result[key]||[])]
+ const snapshot={sources,failed:carry('failed'),expired:carry('expired'),
+   rows:result.rows.concat(old?old.rows.filter(r=>!received(r[5]??0)):[]).sort((a,b)=>(a[5]??0)-(b[5]??0)),
    from:Math.max(...sources.map(s=>s.from)),until:Math.min(...sources.map(s=>s.until)),read:Math.min(...sources.map(s=>s.read))}
  const next={...prior,id,name:result.name||prior.name,names,labels,snapshot}
  if(replacing){
    // localStorage.setItem is atomic. Do not erase the old display if it fails.
    const same=!!config.id&&result.sameOwner===true
    if(same){
-    if(result.sameSelection&&config.labels?.length===count)next.labels=config.labels
+    if(result.priorSlots)next.labels=labels.map((name,i)=>config.labels?.[result.priorSlots[i]]||name)
+    if(config.refresh&&result.priorSlots){
+      next.refresh={...config.refresh,rates:result.priorSlots.map(slot=>config.refresh.rates[slot]||0)}
+    }
     for(const k of [...selects,'autoReload','settingsButton','place'])if(k in config)next[k]=config[k]
    }
+   if(result.accounts)next.accounts=result.accounts
+   const used=new Set()
+   next.labels=next.labels.map((label,i)=>{
+    let candidate=label,n=i+1
+    while(used.has(candidate.toLowerCase()))candidate=label.slice(0,20)+' '+n++
+    used.add(candidate.toLowerCase())
+    return candidate
+   })
    localStorage.setItem(storageKey,JSON.stringify(next))
    if(!same){
     localStorage.removeItem(contactKey);contact={};localStorage.removeItem(weatherKey);reading=null
@@ -338,47 +366,99 @@ function saveSnapshot(id,result,replacing=false){
    config=next;choosing=false;signInLost=false;error='';quietUntil=0;showContact();apply()
  }else storeConfig(next)
 }
-// Check the local clock every 30 seconds. Only contact Google when due.
-// The 15-minute approach window is independent of the visual Soon setting.
-// A longer interval only takes effect after a successful sync at the new cadence.
-let lastAttempt=0,lastInterval=0,failures=0,retryAt=0,resync=false,pollTimer=0
-function cadence(now){
- const h=new Date(now).getHours()
- if(config.snapshot?.rows.some(([start,end,all])=>!all&&start>now&&start-now<=900000))return 30000
- if(h>=6&&h<21)return 120000
- return checkin?checkinEvery:900000
+// The local clock, health checks and Calendar API have separate schedules.
+const minute=60000
+const intervals=[2,5,10,15,30,60,120,360,720,1440]
+function timings(){
+ const single=(config.names?.length||1)===1
+ return config.refresh||{day:single?2:15,night:single?15:60,boost:single,rates:[]}
+}
+function rateSelect(select,minutes,allowDefault){
+ replaceContent(select)
+ if(allowDefault)select.add(new Option('Use day and night settings','0'))
+ for(const m of intervals){
+   if(!allowDefault&&m>120)continue
+   select.add(new Option(m<60?m+' minutes':m===60?'1 hour':m/60+' hours',String(m)))
+ }
+ select.value=String(minutes)
+}
+function chosenRates(){
+ return {day:+el('dayRate').value,night:+el('nightRate').value,boost:el('boost').checked,
+   rates:[...el('rates').querySelectorAll('select')].map(node=>+node.value)}
+}
+function estimate(){
+ const {day,night,rates,boost}=chosenRates()
+ const calls=rates.reduce((sum,m)=>sum+(m?1440/m:900/day+540/night),0)
+ el('estimate').textContent='About '+Math.ceil(calls)+' Calendar event requests per day on this display.'+(boost?' Faster checks will add requests.':'')
+}
+el('refreshOptions').onchange=estimate
+function refreshSettings(){
+ const r=timings()
+ el('refreshOptions').open=false
+ rateSelect(el('dayRate'),r.day,false);rateSelect(el('nightRate'),r.night,false)
+ el('boost').checked=r.boost
+ replaceContent(el('rates'))
+ const names=config.labels||config.names||[config.name||'Calendar']
+ names.forEach((name,i)=>{
+   const label=text(el('rates'),'label',name+' · fixed interval')
+   rateSelect(text(label,'select',''),r.rates[i]||0,true)
+ })
+ estimate()
+}
+let lastAttempt=0,failures=0,retryAt=0,pollTimer=0
+function cadence(now,i=0){
+ const r=timings(),h=new Date(now).getHours()
+ if(r.rates[i])return r.rates[i]*minute
+ if(r.boost&&config.snapshot?.rows.some(([start,,all,,,slot=0])=>slot===i&&!all&&start>now&&start-now<=900000))return 30000
+ return (h>=6&&h<21?r.day:r.night)*minute
+}
+function deadlines(now){
+ const snap=config.snapshot
+ return Array.from({length:config.names?.length||1},(_,i)=>{
+   const source=snap?.sources?.[i]
+   if(!source)return 0
+   const stamp=source.tried||source.checkedAt||source.read
+   if(stamp>now)return 0
+   return stamp+(source.tried?Math.max(5*minute,cadence(now,i)):cadence(now,i))
+ })
+}
+function planWarning(now){
+ const snap=config.snapshot
+ quietUntil=!failures&&snap?.sources&&!snap.failed?.length?Math.min(...deadlines(now))+30000:0
 }
 function schedulePoll(){
  clearTimeout(pollTimer)
  if(!config.id||document.hidden||busy||switching||choosing)return
- const now=Date.now(),due=failures?retryAt:lastAttempt+Math.min(lastInterval,cadence(now))
- // Recheck the approach window and day/night transitions even on quiet nights.
+ const now=Date.now(),due=failures?retryAt:Math.min(...deadlines(now))
  pollTimer=setTimeout(poll,Math.min(30000,Math.max(0,due-now)))
 }
 function poll(){
- if(document.hidden||!config.id||busy)return
+ if(document.hidden||!config.id||busy||switching||choosing)return
  const now=Date.now()
  if(!lock&&navigator.wakeLock)wake()
- if(!switching&&(now<lastAttempt||now>=(failures?retryAt:lastAttempt+Math.min(lastInterval,cadence(now)))))return sync()
+ planWarning(now)
+ const due=deadlines(now).map((t,i)=>t<=now?i:-1).filter(i=>i>=0)
+ if(failures?(now>=retryAt||now<lastAttempt):due.length)return sync(due.length?due:undefined)
+ if(!failures&&config.snapshot&&!staleSince(now)&&!signInLost)checkIn(config.id,config.snapshot)
  schedulePoll()
 }
 function synced(){
  failures=retryAt=0
- const now=Date.now()
- lastInterval=cadence(now)
- quietUntil=lastInterval>=staleAfter?now+lastInterval+30000:0
+ planWarning(Date.now())
 }
-async function sync(){
+async function sync(slots){
  if(busy||switching||choosing||!config.id||document.hidden)return
  busy=true;lastAttempt=Date.now();status()
  const id=config.id
  try{
-  const result=await call('sync',id)
+  const result=await call('sync',id,slots?{slots}:{})
+  if(slots&&slots.length<(config.names?.length||1)&&JSON.stringify(result.checked)!==JSON.stringify(slots))throw Error()
   if(!switching&&config.id===id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id===id){
    saveSnapshot(id,result);signInLost=false;error='';synced()
-   if(result.failed?.length){
-    quietUntil=0;lastInterval=Math.min(lastInterval,120000)
-    error='Using saved plans for '+result.failed.map(i=>config.labels[i]).join(', ')+'. Check calendar access. Automatic check-ins paused.'
+   if(config.snapshot.failed.length){
+    quietUntil=0
+    if(config.snapshot.expired.length)signInLost=true
+    error='Using saved plans for '+config.snapshot.failed.map(i=>config.labels[i]).join(', ')+'. Check calendar access. Automatic check-ins paused.'
    }else checkIn(id,config.snapshot)
    tick()
   }
@@ -393,21 +473,27 @@ async function sync(){
   tick()
  }finally{
   busy=false;status();readyToReload()
-  if(resync){resync=false;sync()}else schedulePoll()
+  schedulePoll()
  }
 }
-async function start(){
+async function start(mode='edit'){
+ if(typeof mode!=='string')mode='edit'
  if(switching)return
- if(config.id&&!choosing&&!confirm('Choose calendars again? Saved plans stay until the new selection succeeds. Set up check-ins again afterwards. A different or unrecognised account also clears contact details and preferences.'))return
+ if(mode==='replace'&&!confirm('Replace all calendars? Previous plans stay until you save. A different account clears contact details and preferences.'))return
+ if(config.id&&checkin&&!confirm('Saving a new calendar selection will remove the check-in link. You will need to set it up again. Continue?'))return
  switching=true
  try{
+  sessionStorage.setItem('today.mode',mode)
   const {url}=await call('start')
   if(!url)throw Error()
   location.assign(url)
  }catch(e){switching=false;schedulePoll();error=notice.textContent=describe(e);status()}
 }
-el('connect').onclick=el('switch').onclick=el('reconnect').onclick=start
-el('retry').onclick=sync
+el('connect').onclick=()=>start(choosing?pickerMode:'edit')
+el('manage').onclick=el('reconnect').onclick=()=>start('edit')
+el('linkAccount').onclick=()=>start('add')
+el('switch').onclick=()=>start('replace')
+el('retry').onclick=()=>sync()
 el('forget').onclick=async()=>{
  if(!confirm('Sign out of Today and remove this display’s saved calendar?'))return
  switching=true
@@ -416,17 +502,46 @@ el('forget').onclick=async()=>{
 }
 // Slot order follows the order of selection, independent of Google's list order.
 const picked=[]
+let pickerMode='edit',accountName='',originalCount=0
 function refreshPicker(){
- const n=picked.length
- for(const box of el('calendars').querySelectorAll('input')){
+ const n=picked.length,hasNew=picked.some(box=>box.previous===undefined)
+ for(const box of el('picker').querySelectorAll('input')){
    const slot=picked.indexOf(box)
    box.disabled=slot<0&&n===5
-   const label=box.nextElementSibling
-   label.className=slot<0?'':'source'
-   label.dataset.slot=slot
+   const label=box.parentElement
+   label.classList.toggle('checked',slot>=0)
+   label.classList.toggle('unavailable',box.disabled)
+   label.lastElementChild.textContent=slot<0?'':String(slot+1)
+   label.lastElementChild.dataset.slot=slot
  }
- el('chosenCount').textContent=n+' of 5 selected'+(n===5?' · Untick one to choose another.':'')
- el('selectCalendar').disabled=!n
+ const removing=!hasNew&&n>0&&n<originalCount
+ el('chosenCount').textContent=n+' of 5 selected'+(n===5?' · Untick one to swap.':removing?' · Only ticked calendars will stay.':!hasNew&&n?' · Tick a calendar from this account.':'')
+ el('selectCalendar').textContent=removing?'Keep selected calendars':'Show plans'
+ el('selectCalendar').disabled=!hasNew&&!removing
+ el('addAnother').hidden=n===5
+ el('addAnother').disabled=!hasNew
+}
+function calendarChoice(parent,title,id,previous){
+ const label=text(parent,'label','')
+ const box=text(label,'input','')
+ box.type='checkbox';box.value=id;box.previous=previous
+ text(label,'span',title)
+ const number=text(label,'b','','source')
+ number.setAttribute('aria-hidden','true')
+ box.onchange=()=>{
+   if(box.checked)picked.push(box)
+   else picked.splice(picked.indexOf(box),1)
+   refreshPicker()
+ }
+ return box
+}
+function clearPicker(){
+ picked.length=0
+ for(const key of ['calendars','priorCalendars','pickerStatus'])replaceContent(el(key))
+ el('accountHeading').textContent='Signed-in account'
+ accountName=''
+ el('picker').hidden=true;el('backToPlans').hidden=true
+ document.body.classList.remove('picking')
 }
 let choiceTimer
 function extendChoice(){
@@ -439,8 +554,7 @@ function extendChoice(){
 for(const kind of ['pointerdown','keydown','input','scroll'])el('landing').addEventListener(kind,extendChoice,{passive:true})
 function cancelChoice(){
  if(pairing)call('cancel',pairing).catch(()=>{})
- clearTimeout(choiceTimer);choosing=false;pairing='';picked.length=0;replaceContent(el('calendars'))
- el('picker').hidden=true;el('backToPlans').hidden=true
+ clearTimeout(choiceTimer);choosing=false;pairing='';clearPicker()
  notice.textContent='';apply();resume()
 }
 el('backToPlans').onclick=cancelChoice
@@ -449,50 +563,79 @@ async function pick(){
  el('backToPlans').hidden=!config.id
  notice.textContent='Loading calendars…'
  try{
-  const list=await call('list')
+  pickerMode=sessionStorage.getItem('today.mode')||'edit'
+  sessionStorage.removeItem('today.mode')
+  const list=await call('list',config.id||'')
   if(!choosing)return
   pairing=list.id
-  if(!list.items.length){notice.textContent='No readable calendars. Try a different account.';return}
+  if(!list.items.length&&!config.id){notice.textContent='No readable calendars. Try a different account.';return}
+  const mainAccount=list.items.find(c=>c.primary)
+  accountName=mainAccount?.id||mainAccount?.name||'Google account'
+  el('accountHeading').textContent=accountName
+  const boxes=new Map()
   for(const calendar of list.items){
-   const name=calendar.name+(calendar.primary?' (primary)':'')
-   const label=text(el('calendars'),'label','')
-   const box=text(label,'input','')
-   box.type='checkbox';box.value=calendar.id
-   text(label,'span',name)
-   box.onchange=()=>{
-    if(box.checked)picked.push(box)
-    else picked.splice(picked.indexOf(box),1)
-    refreshPicker()
-   }
+    const name=calendar.name+(calendar.primary?' (main)':'')
+    boxes.set(calendar.id,calendarChoice(el('calendars'),name,calendar.id))
   }
+  let missing=false
+  originalCount=config.id?(config.names?.length||1):0
+  if(config.id&&pickerMode!=='replace'){
+    const names=config.names||[config.name||'Saved calendar']
+    names.forEach((name,i)=>{
+      const match=list.matches?.find(item=>item.slot===i)
+      const previous=config.accounts?.[i]
+      const box=match?boxes.get(match.id):calendarChoice(el('priorCalendars'),name+(previous?' · '+previous:''),'',i)
+      if(!box){missing=true;return}
+      box.checked=true;picked.push(box)
+    })
+  }
+  el('priorGroup').hidden=!el('priorCalendars').childElementCount
+  el('missingChoice').hidden=!missing
   refreshPicker()
   el('picker').hidden=false
-  el('connect').textContent='Use another account'
+  document.body.classList.add('picking')
+  el('pickerHeading').focus()
+  el('landing').scrollTop=0
+  el('connect').textContent='Choose a different sign-in instead'
   notice.textContent=''
  }catch(e){notice.textContent=describe(e)}
 }
-el('selectCalendar').onclick=async()=>{
- if(!picked.length||picked.length>5)return
- el('backToPlans').disabled=el('connect').disabled=true
- el('calendars').parentElement.disabled=true
- el('selectCalendar').disabled=true;notice.textContent='Loading plans…'
+el('selectCalendar').onclick=()=>saveChoice(false)
+el('addAnother').onclick=()=>saveChoice(true)
+async function saveChoice(another){
+ if(!picked.length||picked.length>5||el('selectCalendar').disabled)return
+ const status=el('pickerStatus')
+ for(const k of ['backToPlans','connect','newGroup','priorGroup','addAnother','selectCalendar'])el(k).disabled=true
+ status.textContent='Loading plans…'
  navigator.storage?.persist?.().catch(()=>{})
  try{
-  const result=await call('choose',pairing,{stage:true,calendars:picked.map(box=>box.value)})
+  const calendars=picked.filter(box=>box.previous===undefined).map(box=>box.value)
+  const result=await call('choose',pairing,{stage:true,calendars,previous:config.id||'',order:picked.map(box=>box.previous??null)})
   if(!result.names||result.names.length!==picked.length)throw Error()
   if((JSON.parse(localStorage.getItem(storageKey)||'{}').id||'')!==(config.id||'')){location.reload();return}
+  result.names=result.names.map((name,i)=>name??config.names?.[picked[i].previous]??config.name??'Saved calendar')
+  result.name=result.names[0]
+  result.accounts=picked.map(box=>box.previous===undefined?accountName:config.accounts?.[box.previous]||'Previously connected')
   saveSnapshot(pairing,result,true);lastAttempt=Date.now();synced()
-  clearTimeout(choiceTimer);pairing='';el('backToPlans').hidden=true
-  sync()
-  picked.length=0;replaceContent(el('calendars'));el('picker').hidden=true;notice.textContent=''
+  clearTimeout(choiceTimer);pairing='';clearPicker();notice.textContent=''
   wake()
- }catch(e){notice.textContent=describe(e)}
- finally{el('backToPlans').disabled=el('connect').disabled=false;el('calendars').parentElement.disabled=false;refreshPicker()}
+  // Acknowledge the cached snapshot without reading every calendar twice.
+  try{await call('activate',config.id);schedulePoll()}
+  catch(e){error=describe(e);failures=1;retryAt=Date.now()+30000;schedulePoll();settings();return}
+  if(another&&!error)await start('add')
+  else if(another)settings()
+ }catch(e){status.textContent=describe(e)}
+ finally{
+  for(const k of ['backToPlans','connect','newGroup','priorGroup'])el(k).disabled=false
+  refreshPicker()
+ }
 }
 el('form').onsubmit=e=>{
  e.preventDefault()
  if(el('save').disabled)return
  const next={...config,settingsButton:el('settingsButton').checked,autoReload:el('autoReload').checked}
+ const settingsRates=chosenRates(),was=timings()
+ if(config.refresh||settingsRates.day!==was.day||settingsRates.night!==was.night||settingsRates.boost!==was.boost||settingsRates.rates.some(Boolean))next.refresh=settingsRates
  for(const k of selects)next[k]=el(k).selectedIndex
  if(config.names?.length>1)next.labels=[...el('current').querySelectorAll('input')].map((input,i)=>input.value.trim()||calendarLabel(config.names[i],i))
  try{
@@ -508,7 +651,7 @@ el('form').onsubmit=e=>{
   localStorage.setItem(contactKey,JSON.stringify(updated))
   contact=updated;showContact()
   if(error.startsWith('Please give each calendar'))error=''
-  storeConfig(next);schedulePoll();dialog.close()
+  storeConfig(next);planWarning(Date.now());tick();schedulePoll();dialog.close()
  }catch{error='Cannot save settings on this device.';status()}
 }
 el('cancel').onclick=()=>dialog.close()
@@ -591,7 +734,7 @@ function resume(){
  if(document.hidden)return
  if(config.id&&JSON.parse(localStorage.getItem(storageKey)||'{}').id!==config.id){location.reload();return}
  apply()
- if(config.id){wake();if(busy)resync=true;else sync()}
+ if(config.id){planWarning(Date.now());tick();poll()}
 }
 window.addEventListener('storage',e=>{
  if(!e.key||e.key===checkinKey)changeLink(currentLink())
@@ -599,7 +742,7 @@ window.addEventListener('storage',e=>{
  if(JSON.parse(e.newValue||'{}').id!==config.id)location.reload()
 }})
 document.addEventListener('visibilitychange',resume)
-window.addEventListener('online',resume)
+window.addEventListener('online',()=>{if(failures)retryAt=0;resume()})
 window.addEventListener('pageshow',()=>{switching=false;resume()})
 document.addEventListener('pointerup',()=>{if(config.id)wake()})
 // pageshow starts the schedule, including when returning from browser history.

@@ -54,17 +54,18 @@ function selection(array $input):array{
     }
     return [$ids,$names];
 }
-function snapshot(array $selection,bool $partial=false): array {
-    global $sourceDeadline;
+function snapshot(array $selection,bool $partial=false,bool $subset=false): array {
+    global $sourceDeadline,$session,$grantIndex;
     $start=new DateTimeImmutable('today',new DateTimeZone('UTC'));
     $from=$start->modify('-1 day'); $until=$start->modify('+16 days');
     $args=['singleEvents'=>'true','orderBy'=>'startTime','maxResults'=>2500,
         'timeMin'=>$from->format(DATE_ATOM),'timeMax'=>$until->format(DATE_ATOM),
         'fields'=>'nextPageToken,items(iCalUID,originalStartTime,status,summary,location,description,start,end,attendees(self,responseStatus))'];
-    $rows=[];$failed=[];
+    $rows=[];$failed=[];$expired=[];
     // Each source has its own time budget and commits only after its final page.
     foreach($selection as $slot=>$calendar){
         $batch=[];
+        $grantIndex=$session['route'][$slot]??0;
         $sourceDeadline=microtime(true)+min(12,22/count($selection));
         try{
             $url='https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($calendar).'/events?';
@@ -91,12 +92,14 @@ function snapshot(array $selection,bool $partial=false): array {
             }while($args['pageToken']!=='');
             foreach($batch as $row)$rows[]=$row;
         }catch(Throwable $e){
+            if($e->getCode()===401)$expired[]=$slot;
             if(!$partial)throw $e;
             $failed[]=$slot;
         }finally{$sourceDeadline=null;}
     }
-    if(count($failed)===count($selection))throw new RuntimeException('No calendars available');
-    return ['failed'=>$failed,'rows'=>$rows,'from'=>$from->getTimestamp()*1000,'until'=>$until->getTimestamp()*1000,'read'=>time()*1000];
+    if(!$subset&&count($failed)===count($selection)&&$expired)reconnect();
+    if(!$subset&&count($failed)===count($selection))throw new RuntimeException('No calendars available');
+    return ['expired'=>$expired,'failed'=>$failed,'rows'=>$rows,'from'=>$from->getTimestamp()*1000,'until'=>$until->getTimestamp()*1000,'read'=>time()*1000];
 }
 const HOME='https://today.marczewski.me.uk';
 const CALLBACK=HOME.'/callback.php';
@@ -109,7 +112,10 @@ function drop(string $k):void{
     setcookie(cookieName($k),'',['path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax','expires'=>1]);
     unset($_COOKIE[cookieName($k)]);
 }
-function clearLogin():void{foreach(['flow','pending','auth','access'] as $k)drop($k);}
+function clearAccess():void{
+    foreach(['access','access1','access2','access3','access4'] as $k)if(isset($_COOKIE[cookieName($k)]))drop($k);
+}
+function clearLogin():void{clearAccess();foreach(['flow','pending','auth'] as $k)drop($k);}
 function put(string $k,array $v,int $life):void{
     global $key;
     $expires=time()+$life;
@@ -133,27 +139,79 @@ function exchange(array $fields):array{
     return google('https://oauth2.googleapis.com/token',[CURLOPT_POST=>true,CURLOPT_POSTFIELDS=>http_build_query($fields+[
         'client_id'=>$client['client_id'],'client_secret'=>$client['client_secret']])]);
 }
-function access(array $tokens,string $id):void{
-    put('access',['id'=>$id,'token'=>$tokens['access_token']],max(1,(int)$tokens['expires_in']-90));
+// Grant zero is the account just authorised. Older sessions have a single grant.
+function grants(array $s):array{
+    return $s['grants']??[['owner'=>$s['owner']??'', 'refresh'=>$s['refresh']]];
+}
+function access(array $tokens,string $id,int $index=0):void{
+    put($index?'access'.$index:'access',['id'=>$id,'token'=>$tokens['access_token']],max(1,(int)$tokens['expires_in']-90));
 }
 function readGoogle(string $url):array{
-    global $session;
-    $a=get('access');
+    global $session,$grantIndex,$sessionCookie,$building,$renew;
+    $i=$grantIndex??0;
+    $cache=$i?'access'.$i:'access';
+    $a=get($cache);
     for($attempt=0;$attempt<2;$attempt++){
         if(($a['id']??null)!==$session['id']){
-            try{$fresh=exchange(['grant_type'=>'refresh_token','refresh_token'=>$session['refresh']]);}
+            $grant=grants($session)[$i];
+            try{$fresh=exchange(['grant_type'=>'refresh_token','refresh_token'=>$grant['refresh']]);}
             catch(RuntimeException $e){
-                if($e->getCode()===400)reconnect();
+                if($e->getCode()===400)throw new RuntimeException('Reconnect',401);
                 throw $e;
             }
-            if(isset($fresh['refresh_token']))$session['refresh']=$fresh['refresh_token'];
-            put($GLOBALS['sessionCookie'],$session,$GLOBALS['sessionCookie']==='pending'?900:180*86400);
-            access($fresh,$session['id']);$a=get('access');
+            if(isset($fresh['refresh_token'])){
+                if(isset($session['grants']))$session['grants'][$i]['refresh']=$fresh['refresh_token'];
+                else $session['refresh']=$fresh['refresh_token'];
+            }
+            if(!$building){
+                if($sessionCookie==='pending')put('pending',$session,900);
+                else $renew=true;
+            }
+            access($fresh,$session['id'],$i);$a=get($cache);
         }
         try{return google($url,[CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$a['token']]]);}
         catch(RuntimeException $e){if($e->getCode()!==401)throw $e;$a=[];}
     }
-    reconnect();
+    throw new RuntimeException('Reconnect',401);
+}
+function sameAccount(array $a,array $b):bool{
+    return !empty($a['owner'])&&hash_equals($a['owner'],$b['owner']??'');
+}
+// Only allow prior calendars by slot in this display. New IDs must pass selection().
+function combine(array $active,array $fresh,array $input,array $ids,array $names):array{
+    $order=$input['order']??array_fill(0,count($ids),null);
+    if(!is_array($order)||array_values($order)!==$order||count($order)>5)stop(400,'Choose up to five calendars.');
+    $oldIds=(array)($active['calendar']??[]);
+    $accounts=grants($fresh);$old=$active?grants($active):[];
+    $routes=[];$final=[];$labels=[];$slots=[];$mapping=[];$n=0;
+    $continuing=$active&&sameAccount($accounts[0],$old[0]);
+    foreach($order as $slot){
+        if($slot===null){
+            if(!isset($ids[$n]))stop(400,'Invalid calendar selection.');
+            $id=$ids[$n];$labels[]=$names[$n++];$routes[]=0;
+            $prior=array_search($id,$oldIds,true);
+            $slots[]=$prior!==false&&sameAccount($accounts[0],$old[$active['route'][$prior]??0])?$prior:null;
+        }else{
+            if(!is_int($slot)||!isset($oldIds[$slot])||!hash_equals($active['id'],$input['previous']??''))stop(409,'Reopen this display.');
+            $id=$oldIds[$slot];$index=$active['route'][$slot]??0;
+            if(!isset($mapping[$index])){
+                if(sameAccount($accounts[0],$old[$index]))stop(400,'Choose this calendar from the signed-in account.');
+                $mapping[$index]=count($accounts);$accounts[]=$old[$index];
+            }
+            $routes[]=$mapping[$index];$slots[]=$slot;$labels[]=null;
+            if($index===0)$continuing=true;
+        }
+        if(in_array($id,$final,true))stop(400,'That calendar is already selected. Choose it only once.');
+        $final[]=$id;
+    }
+    if(!$final)stop(400,'Keep at least one calendar.');
+    if(!$ids){
+        array_shift($accounts);
+        foreach($routes as $i=>$route)$routes[$i]=$route-1;
+        $continuing=true;
+    }
+    if($n!==count($ids))stop(400,'Check the selected calendars.');
+    return [['id'=>$fresh['id'],'grants'=>$accounts,'route'=>$routes,'calendar'=>$final],$labels,$slots,$continuing];
 }
 function calendars():array{
     $params=['minAccessRole'=>'reader','showHidden'=>'true','maxResults'=>250,'fields'=>'nextPageToken,items(id,summary,summaryOverride,primary)'];
@@ -168,6 +226,7 @@ function calendars():array{
     return $list;
 }
 function reply(array $value):void{echo json_encode($value,JSON_THROW_ON_ERROR);exit;}
+$building=false;$renew=false;$grantIndex=0;
 $callback=defined('TODAY_RETURN');
 try{
     if(!$callback){
@@ -187,7 +246,7 @@ try{
         $tokens=exchange(['grant_type'=>'authorization_code','code'=>$_GET['code'],'redirect_uri'=>CALLBACK,'code_verifier'=>$flow['verifier']]);
         if(empty($tokens['refresh_token'])||array_diff(explode(' ',PERMS),explode(' ',$tokens['scope']??'')))go('/#permissions');
         $session=['id'=>enc(random_bytes(20)),'refresh'=>$tokens['refresh_token']];
-        access($tokens,$session['id']);
+        clearAccess();access($tokens,$session['id']);
         put('pending',$session,900);
         go('/#choose');
     }
@@ -212,7 +271,7 @@ try{
     }
     if($action==='list'||$action==='choose'){
         $sessionCookie='pending';
-    }elseif($action==='sync'&&isset($pending['calendar'])&&hash_equals($pending['id'],$display)){
+    }elseif(in_array($action,['activate','sync'],true)&&isset($pending['calendar'])&&hash_equals($pending['id'],$display)){
         // A matching sync acknowledges that the browser saved the replacement.
         put('auth',$pending,180*86400);
         drop('pending');
@@ -230,28 +289,55 @@ try{
             put('pending',$session,900);
             break;
         }
-        reply(['id'=>$session['id'],'items'=>$items]);
+        $matches=[];
+        if($active&&hash_equals($active['id'],$display)){
+            foreach((array)$active['calendar'] as $slot=>$id){
+                if(sameAccount($session,grants($active)[$active['route'][$slot]??0]))
+                    $matches[]=['slot'=>$slot,'id'=>in_array($id,array_column($items,'id'),true)?$id:null];
+            }
+        }
+        reply(['id'=>$session['id'],'items'=>$items,'matches'=>$matches]);
     }
     if(!hash_equals($session['id'],$_SERVER['HTTP_X_DISPLAY']??''))stop(409,'This display has changed.');
     if($action==='choose'){
         $input=json_decode(file_get_contents('php://input'),true);
-        if(isset($session['calendar'])&&($input['calendars']??[])!==$session['calendar'])
-            stop(400,'Please sign in again to change the selection.');
-        $choice=is_array($input)?selection($input):[];
-        if(!$choice)stop(400,'Choose one to five different calendars from this account.');
+        if(isset($session['calendar']))stop(400,'Please sign in again to change your selection.');
+        $removeOnly=is_array($input)&&($input['calendars']??null)===[]&&!empty($input['stage'])&&!empty($input['order']);
+        $choice=$removeOnly?[[],[]]:(is_array($input)?selection($input):[]);
+        if(!$choice)stop(400,'Choose at least one calendar from the signed-in account.');
         [$ids,$names]=$choice;
-        $data=snapshot($ids);
-        $unchanged=isset($active['calendar'])&&(array)$active['calendar']===$ids;
-        $session['calendar']=$ids;
-        $same=isset($active['owner'],$session['owner'])&&hash_equals($active['owner'],$session['owner']);
+        [$session,$names,$slots,$same]=combine($active,$session,$input,$ids,$names);
+        // A retry may have a different grant order. Never reuse those access tokens.
+        if($removeOnly)clearAccess();
+        else for($i=1;$i<5;$i++)if(isset($_COOKIE[cookieName('access'.$i)]))drop('access'.$i);
+        $building=true;
+        $data=snapshot($session['calendar']);
         $staged=!empty($input['stage']);
         put($staged?'pending':'auth',$session,$staged?900:180*86400);
         if(!$staged)drop('pending');
-        reply($data+['sameOwner'=>$same,'sameSelection'=>$same&&$unchanged,'name'=>$names[0],'names'=>$names]);
+        reply($data+['sameOwner'=>$same,'priorSlots'=>$slots,'name'=>$names[0],'names'=>$names]);
     }
-    if($action==='sync'&&isset($session['calendar']))reply(snapshot((array)$session['calendar'],($_SERVER['HTTP_X_PARTIAL']??'')==='1'));
+    if($action==='activate'&&isset($session['calendar']))reply(['ok'=>true]);
+    if($action==='sync'&&isset($session['calendar'])){
+        $all=(array)$session['calendar'];
+        $partial=($_SERVER['HTTP_X_PARTIAL']??'')==='1';
+        $slots=json_decode(file_get_contents('php://input'),true)['slots']??array_keys($all);
+        if(!is_array($slots)||!$slots||count($slots)>5)stop(400,'Invalid calendar list.');
+        $requested=[];
+        foreach($slots as $slot){
+            if(!is_int($slot)||!isset($all[$slot])||isset($requested[$slot]))stop(400,'Unknown calendar.');
+            $requested[$slot]=$all[$slot];
+        }
+        $subset=count($requested)<count($all);
+        if($subset&&!$partial)stop(400,'Partial refresh not supported.');
+        $result=snapshot($requested,$partial,$subset);
+        if($renew)put('auth',$session,180*86400);
+        reply($result+['checked'=>array_keys($requested)]);
+    }
     stop(400,'Please choose a calendar again.');
 }catch(Throwable $e){
     if($callback)go('/#failed');
+    if($building)clearAccess();
+    if($e->getCode()===401)reconnect();
     stop(502,in_array($e->getCode(),[403,404])?'Check Calendar access and permissions.':'Calendar unavailable. Try again shortly.');
 }
