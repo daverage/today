@@ -1,6 +1,6 @@
 # Today
 
-Turn a spare tablet or phone into a large clock and daily planner. Family members edit a shared Google Calendar from their own devices. The person looking at Today can see what’s happening without touching the screen.
+Turn a spare tablet or phone into a large clock and daily planner. Today is for anyone who finds it hard to remember appointments or read a busy schedule, including people with dyslexia or dementia. Family members can edit shared calendars from their own devices. The person looking at Today can see what’s happening without touching the screen.
 
 **[Open Today](https://today.marczewski.me.uk/)** · [About Today](https://today.marczewski.me.uk/about.html) · [Hosting guide](START-HERE.md)
 
@@ -10,11 +10,17 @@ Turn a spare tablet or phone into a large clock and daily planner. Family member
 
 *Both examples show the same fictional appointments.*
 
+## Combining calendars
+
+Each calendar gets a colour in selection order. All six themes have their own five colours. With more than one calendar, each appointment also shows a name. Under **Advanced settings → Calendar and app**, use short, familiar names such as Home, Work or School. These labels stay on this device. A single calendar keeps the simpler display without labels.
+
+Timed appointments with the same start time appear two across where space allows. Narrow screens stack them. Appointments keep their individual end times and notes. If one calendar fails to sync, Today keeps the last complete set of plans until all calendars can be read again.
+
 ## Set up a display
 
-1. Choose a calendar containing only what you want visible. If a family member manages it, give the tablet’s Google account permission to see event details and make sure the calendar appears in its list.
+1. Choose up to five calendars from one Google account. Include only what you want visible. If a family member manages a calendar, give the tablet’s Google account permission to see event details and make sure the calendar appears in its list.
 2. Open [Today](https://today.marczewski.me.uk/) on a trusted device. For full screen, add it to the Home Screen and launch it there before signing in.
-3. Select **Connect Google Calendar**, allow both read-only permissions, choose the calendar and press **Show this calendar**.
+3. Select **Connect Google Calendar**, allow both read-only permissions, tick the calendars you want and press **Show plans**.
 4. Keep the device plugged in, leave Today open and [check the screen lock settings](START-HERE.md#4-prepare-the-tablet). Restart the device once to check whether you need to reopen Today.
 
 **Tap the clock five times quickly** to open settings, or press **S** five times on a keyboard. Press **Save** to keep changes. Settings close after three minutes of inactivity.
@@ -42,7 +48,7 @@ The current appointment has a solid background. Notes expand into available spac
 - **Who to ask** can show a name, phone number, short note and optional photo. The photo stays in the browser. Replace or remove it manually if it changes.
 - **Weather** is optional. Choose a town and temperature unit. A digital display uses your preferred weather position where space allows. An analogue display puts weather beside the dial on upright tablets when it fits, otherwise beside **Today’s plans**. Switching back to digital restores the saved position.
 - **Clothing suggestions** appear from 7am until 7pm local time when enabled, relevant to the forecast and there is room. The compact weather beside **Today’s plans** never includes clothing advice. To see it in landscape, choose **Digital** and **Under the date**.
-- **Calendar and app** lets you change calendar, switch Google accounts or sign out. Switching clears saved plans and the display’s check-in link, then requires fresh consent.
+- **Calendar and app** lets you change calendars, switch Google accounts or sign out. Switching clears saved plans and the display’s check-in link, then requires fresh consent.
 
 ## Connection and offline use
 

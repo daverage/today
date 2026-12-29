@@ -1,6 +1,6 @@
 """Optional integration test. Requires Playwright for Python with Chromium.
 Uses a local copy, simulated calendar responses and intercepted check-ins.
-Runs everything, or one independent part: checkins, layouts, view, weather, clock or reliability.
+Runs everything, or one independent part: checkins, layouts, view, weather, clock, multi or reliability.
 """
 import datetime
 import functools
@@ -29,7 +29,59 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
     errors = []
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
-    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'clock', 'reliability'), part
+    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'clock', 'multi', 'reliability'), part
+    if part in ('all','multi'):
+        ctx = browser.new_context(viewport={'width':1024,'height':768},service_workers='block',timezone_id='UTC')
+        page = ctx.new_page()
+        page.set_default_timeout(5000)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        now = datetime.datetime(2026,6,10,10,30,tzinfo=datetime.timezone.utc)
+        page.clock.install(time=now)
+        ms = int(now.timestamp()*1000)
+        names = ['Family','Care','Work','Friends','Travel','Other']
+        order = [2,1,0,3,4]
+        data = dict(read=ms, **{'from':ms-86400000}, until=ms+10*86400000,
+                    rows=[[ms+offset*60000,ms+(offset+60)*60000,False,title,'Bring your coat' if not i else '',i]
+                          for i,(offset,title) in enumerate(zip([-30,-30,60,60,180],['Call Jo','Visit','Lunch','Walk','Train']))])
+        selected = []
+        def respond(r):
+            if 'action=list' in r.request.url:
+                return r.fulfill(json=dict(id='many',items=[dict(id=str(i),name=n) for i,n in enumerate(names)]))
+            if 'action=choose' in r.request.url:
+                selected.extend(r.request.post_data_json['calendars'])
+                return r.fulfill(json=dict(data,name='Work',names=[names[i] for i in order]))
+            return r.fulfill(status=503,json={'error':'Unavailable'})
+        page.route('**/api.php*',respond)
+        page.goto(url+'#choose')
+        page.wait_for_selector('#calendars input')
+        assert page.is_disabled('#selectCalendar')
+        for i in order:
+            page.locator('#calendars input').nth(i).check()
+        assert page.locator('#calendars input').last.is_disabled()
+        page.click('#selectCalendar')
+        page.wait_for_selector('main .pair')
+        assert selected==list(map(str,order))
+        assert page.locator('main .source').all_text_contents()==[names[i] for i in order]
+        for theme in range(6):
+            page.evaluate('i=>storeConfig({...config,theme:i})',theme)
+            colours=page.locator('main .source').evaluate_all('a=>a.map(n=>getComputedStyle(n).backgroundColor)')
+            assert len(set(colours))==5, colours
+        for kind in ['current','next']:
+            a,b=page.locator('.pair article.'+kind).evaluate_all('a=>a.map(n=>n.getBoundingClientRect())')
+            assert a['top']==b['top'] and a['right']<b['left']
+        page.evaluate('settings()')
+        page.click('#advanced summary')
+        page.locator('#current input').first.fill('Office')
+        page.click('#save')
+        page.set_viewport_size({'width':375,'height':740})
+        page.wait_for_selector('.pair',state='detached')
+        assert page.locator('main .source').first.inner_text()=='Office'
+        page.reload()
+        page.wait_for_selector('main .source')
+        assert page.locator('main .source').first.inner_text()=='Office'
+        assert page.locator('main article').count()==5
+        ctx.close()
+        print('PASS five calendars, paired times, six themes, short names and saved plans')
     if part in ('all', 'checkins'):
         ctx = browser.new_context(viewport={'width': 844, 'height': 390})
         page = ctx.new_page()
@@ -226,7 +278,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         for start, kind in ((10, 'current'), (10.6, 'near')):
             for size in (1, 3):
                 display([[start, 11, False, 'Carer', 'Note'], [start, 11.5, False, 'Dentist', '']], size=size)
-                gap = page.evaluate("k=>{const [a,b]=[...document.querySelectorAll('.'+k)].map(n=>n.getBoundingClientRect());return b.top-a.bottom}", kind)
+                gap = page.evaluate("k=>{const [a,b]=[...document.querySelectorAll('.'+k)].map(n=>n.getBoundingClientRect());return Math.max(b.top-a.bottom,b.left-a.right)}", kind)
                 assert gap >= 8, (kind, size, gap)
         # Scrolling is off unless chosen, reaches the last appointment, and goes back to the top by itself.
         display([[n, n + .5, False, 'Item %d' % n, ''] for n in range(11, 23)], size=2)

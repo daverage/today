@@ -39,9 +39,12 @@
 <div class="card">
 <img src="180.png" width="68" height="68" alt="">
 <h2 aria-level="1">Today</h2>
-<div id="welcomeText">A clear clock and today’s plans. Turn a tablet or spare phone into an easy-to-read display of your Google Calendar. No new account or setup keys: just sign in with Google and choose a calendar.</div>
-<div id="picker" hidden><label>Choose your calendar<select id="calendars"></select></label>
-<button id="selectCalendar">Show this calendar</button></div>
+<div id="welcomeText">A clear clock and today’s plans. Turn a tablet or spare phone into an easy-to-read display of your Google Calendar. Sign in with one Google account and choose up to five calendars.</div>
+<div id="picker" hidden>
+<fieldset><legend>Choose up to five calendars</legend>
+<div id="calendars"></div></fieldset>
+<div id="chosenCount" role="status"></div>
+<button id="selectCalendar" disabled>Show plans</button></div>
 <button id="connect">Connect Google Calendar</button>
 <div id="notice" role="status"></div>
 <p><a href="about.html">About Today</a> · <a href="https://today.marczewski.me.uk/privacy.html">Privacy policy</a> · <a href="https://today.marczewski.me.uk/terms.html">Terms of use</a></p>
@@ -51,7 +54,7 @@
 <ol>
 <li>Open this page on the device you want to use as the display. For full screen, add it to your Home Screen first.</li>
 <li>Connect Google Calendar and allow both read-only permissions.</li>
-<li>Choose one calendar. Leave the display open.</li>
+<li>Choose one to five calendars. Leave the display open.</li>
 <li>Keep the device plugged in and turn off its automatic screen lock.</li>
 </ol>
 <h3 aria-level="2">What you get</h3>
@@ -161,18 +164,18 @@
 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com<span class="sr"> (opens in a new tab)</span></a>
 </fieldset>
 <fieldset><legend>Email if this display stops (optional)</legend>
-<p>Create a separate check for this display. Set a 10-minute period, choose the grace time and add your email there. Paste its unique ping link below. Changing calendar or account clears the link.</p>
+<p>Create a separate check for this display. Set a 10-minute period, choose the grace time and add your email there. Paste its unique ping link below. Changing calendars or accounts clears the link.</p>
 <a class="hc" href="https://healthchecks.io/" target="_blank" rel="noopener noreferrer">Open Healthchecks.io <span aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></a>
 <label>Check-in link<input type="url" id="checkin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://hc-ping.com/…" aria-describedby="checkinStatus"></label>
 <button type="button" id="checkinTest">Save and test link</button>
 <p id="checkinStatus" role="status"></p>
 </fieldset>
 <fieldset><legend>Calendar and app</legend>
-<div class="label">Calendar</div>
+<div class="label">Calendars</div>
 <div id="current"></div>
-<button type="button" id="switch">Change calendar or Google account</button>
+<button type="button" id="switch">Change calendars or Google account</button>
 <button type="button" id="forget">Sign out and clear this display</button>
-<div class="label">App updates · v24</div>
+<div class="label">App updates · v25</div>
 <label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
 <button type="button" id="updateNow" disabled>Check for updates</button>
 <p id="updateStatus" role="status">Connecting to the update service…</p>

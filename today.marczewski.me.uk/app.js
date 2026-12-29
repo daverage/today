@@ -16,6 +16,7 @@ function apply(){
  const simple=config.focusMode===1,preview=!simple&&config.previewDay===1
  if(simple!==focusOnly||preview!==previewTomorrow)nextChange=0
  focusOnly=simple;previewTomorrow=preview
+ calendarLabels=config.labels||[]
  show(config.snapshot||{},!!config.format,config.size??1,config.theme??0,config.past??0,config.night??0,config.soon??defaults.soon)
  allowScroll(config.scroll===1)
  updateWeather()
@@ -102,7 +103,7 @@ const swatches=[...el('theme').options].map((option,i)=>{
  button.onclick=()=>{el('theme').selectedIndex=i;markScheme()}
  return button
 })
-function markScheme(){swatches.forEach((b,i)=>b.setAttribute('aria-pressed',i===el('theme').selectedIndex))}
+function markScheme(){el('current').dataset.theme=el('theme').selectedIndex;swatches.forEach((b,i)=>b.setAttribute('aria-pressed',i===el('theme').selectedIndex))}
 function planOptions(){
  const simple=el('focusMode').selectedIndex===1
  el('focusHelp').hidden=!simple
@@ -114,7 +115,17 @@ el('clockStyle').onchange=clockHint
 function settings(){
  if(dialog.open)return
  el('advanced').open=false
- el('current').textContent=config.name||''
+ replaceContent(el('current'))
+ if(config.names?.length>1){
+  text(el('current'),'p','Short names appear alongside appointments. Colours follow your theme.')
+  config.names.forEach((name,i)=>{
+   const label=text(el('current'),'label','')
+   label.append(calendarBadge(name,i))
+   const input=text(label,'input','')
+   input.maxLength=24;input.value=config.labels?.[i]||calendarLabel(name,i)
+   input.autocomplete='off'
+  })
+ }else el('current').textContent=config.name||''
  for(const k of selects)el(k).selectedIndex=config[k]??defaults[k]??0
  planOptions()
  markScheme()
@@ -243,9 +254,14 @@ function reset(){
  localStorage.removeItem(checkinKey);changeLink('')
  localStorage.removeItem(storageKey);config={};error='';signInLost=false;clearWeather();apply();dialog.close()
 }
+function calendarLabel(name,i){
+ return name&&!name.includes('@')?name.slice(0,24):'Calendar '+(i+1)
+}
 function saveSnapshot(id,result){
  if(!Array.isArray(result.rows)||!Number.isFinite(result.read)||!(result.until>result.from))throw Error()
- storeConfig({...config,id,name:result.name||config.name,snapshot:result})
+ const names=result.names||config.names
+ const labels=names?.map((name,i)=>config.labels?.[i]||calendarLabel(name,i))
+ storeConfig({...config,id,name:result.name||config.name,names,labels,snapshot:result})
 }
 // Check the local clock every 30 seconds. Only contact Google when due.
 // The 15-minute approach window is independent of the visual Soon setting.
@@ -303,7 +319,7 @@ async function sync(){
 }
 async function start(){
  if(switching)return
- if(config.id&&!confirm('Clear this display and its check-in link, then choose a Google account and calendar again?'))return
+ if(config.id&&!confirm('Clear this display and its check-in link, then choose a Google account and up to five calendars again?'))return
  switching=true
  try{
   const {url}=await call('start')
@@ -318,6 +334,20 @@ el('forget').onclick=async()=>{
  try{await call('logout');localStorage.removeItem(contactKey);reset();location.replace('/')}
  catch(e){switching=false;schedulePoll();error='Connect to the internet to sign out, or clear this site’s data in your browser.';status()}
 }
+// Slot order follows the order of selection, independent of Google's list order.
+const picked=[]
+function refreshPicker(){
+ const n=picked.length
+ for(const box of el('calendars').querySelectorAll('input')){
+   const slot=picked.indexOf(box)
+   box.disabled=slot<0&&n===5
+   const label=box.nextElementSibling
+   label.className=slot<0?'':'source'
+   label.dataset.slot=slot
+ }
+ el('chosenCount').textContent=n+' of 5 selected'+(n===5?' · Untick one to choose another.':'')
+ el('selectCalendar').disabled=!n
+}
 async function pick(){
  notice.textContent='Loading calendars…'
  try{
@@ -326,29 +356,41 @@ async function pick(){
   if(!list.items.length){notice.textContent='No readable calendars. Try a different account.';return}
   for(const calendar of list.items){
    const name=calendar.name+(calendar.primary?' (primary)':'')
-   el('calendars').add(new Option(name,calendar.id))
+   const label=text(el('calendars'),'label','')
+   const box=text(label,'input','')
+   box.type='checkbox';box.value=calendar.id
+   text(label,'span',name)
+   box.onchange=()=>{
+    if(box.checked)picked.push(box)
+    else picked.splice(picked.indexOf(box),1)
+    refreshPicker()
+   }
   }
+  refreshPicker()
   el('picker').hidden=false
   el('connect').textContent='Use another account'
   notice.textContent=''
  }catch(e){notice.textContent=describe(e)}
 }
 el('selectCalendar').onclick=async()=>{
+ if(!picked.length||picked.length>5)return
+ el('calendars').parentElement.disabled=true
  el('selectCalendar').disabled=true;notice.textContent='Loading plans…'
  navigator.storage?.persist?.().catch(()=>{})
  try{
-  const result=await call('choose',pairing,{calendar:el('calendars').value})
+  const result=await call('choose',pairing,{calendars:picked.map(box=>box.value)})
   saveSnapshot(pairing,result);lastAttempt=Date.now();synced();schedulePoll();checkIn(pairing,result)
-  replaceContent(el('calendars'));el('picker').hidden=true;notice.textContent=''
+  picked.length=0;replaceContent(el('calendars'));el('picker').hidden=true;notice.textContent=''
   wake()
  }catch(e){notice.textContent=describe(e)}
- finally{el('selectCalendar').disabled=false}
+ finally{el('calendars').parentElement.disabled=false;refreshPicker()}
 }
 el('form').onsubmit=e=>{
  e.preventDefault()
  if(el('save').disabled)return
  const next={...config,autoReload:el('autoReload').checked}
  for(const k of selects)next[k]=el(k).selectedIndex
+ if(config.names?.length>1)next.labels=[...el('current').querySelectorAll('input')].map((input,i)=>input.value.trim()||calendarLabel(config.names[i],i))
  try{
   const place=chosenPlace()
   if(place===false){el('advanced').open=true;return}

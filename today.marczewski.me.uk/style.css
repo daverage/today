@@ -114,7 +114,7 @@ article.current,.current+.details{background:var(--when);color:var(--paper)}
 article.soon,.soon+.details{background:var(--paper);background:color-mix(in srgb,var(--when) 14%,var(--paper));box-shadow:inset .25em 0 var(--when)}
 article.near,.near+.details{background:var(--near);color:var(--near-ink);box-shadow:inset 0 0 0 .13em var(--near-line)}
 /* Two at once stay two blocks, with a clear gap. */
-.current+.current,.current+.details+.current,.near+.near,.near+.details+.near,.soon+.soon,.soon+.details+.soon{margin-top:.35em}
+main>.current+.current,.current+.details+.current,main>.near+.near,.near+.details+.near,main>.soon+.soon,.soon+.details+.soon{margin-top:.35em}
 .current .when,.current p,.current+.details p{color:var(--paper)}
 .near .when,.near p,.near+.details p{color:var(--near-ink)}
 /* Notes wait until they matter: on what is now, next or all day. */
@@ -263,3 +263,33 @@ body[data-clock="1"] header #weatherView{grid-row:1;text-align:left;min-width:0}
  body[data-clock="1"] #clock{flex:1}
  body[data-clock="1"] #date{flex:none}
 }
+
+/* Calendar labels use a separate palette so Now and Soon keep their meaning. */
+body,[data-theme="0"]{--c1:#00695c;--c2:#25549c;--c3:#803c85;--c4:#934200;--c5:#9c2646;--badge:#fff}
+[data-theme="1"]{--c1:#70e4cc;--c2:#94c6ff;--c3:#dfafff;--c4:#ffc071;--c5:#ff9fb9;--badge:#081423}
+[data-theme="2"]{--c1:#004d40;--c2:#003e8a;--c3:#5d2684;--c4:#783100;--c5:#89002b;--badge:white}
+[data-theme="3"]{--c1:#ffed64;--c2:#78d7ff;--c3:#ffb7ff;--c4:#72ffab;--c5:#ff9977;--badge:black}
+[data-theme="4"]{--c1:#70234e;--c2:#235b86;--c3:#405a18;--c4:#983b25;--c5:#5c418e;--badge:white}
+[data-theme="5"]{--c1:#a4e1a6;--c2:#9cd7ff;--c3:#deb5ff;--c4:#ffda88;--c5:#ffada0;--badge:#102219}
+.source{display:block;width:fit-content;max-width:100%;margin:0 0 .25em;padding:.15em .48em;border-radius:.32em;background:var(--c1);color:var(--badge);font-size:.72em;line-height:1.16;font-weight:700;overflow-wrap:anywhere;white-space:normal;box-shadow:0 0 0 1px currentColor}
+.source[data-slot="1"]{background:var(--c2)}
+.source[data-slot="2"]{background:var(--c3)}
+.source[data-slot="3"]{background:var(--c4)}
+.source[data-slot="4"]{background:var(--c5)}
+#picker fieldset{margin-top:20px;min-width:0}
+#picker legend{color:white}
+#calendars label{display:flex;align-items:center;gap:12px;margin:0;padding:.55em 0;min-height:48px;overflow-wrap:anywhere;cursor:pointer}
+#calendars input{margin:0;flex:none;width:24px;height:24px;min-height:0;accent-color:#ffd15b}
+#calendars input:disabled+span{opacity:.6}
+#chosenCount{margin-top:10px}
+#picker .source,#current .source{font-size:1em;margin:0}
+#picker label span{min-width:0;display:block}
+#current .source{display:block;width:fit-content}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42em;padding:.2em 0;border-bottom:1px solid var(--line)}
+.pair article,.stacked .pair article{min-width:0;flex-direction:column;align-items:stretch;margin:0;padding:.46em .38em;border:0;font-size:.94em}
+.pair article+article{border-left:2px solid var(--line)}
+.pair .when,.stacked .pair .when{width:auto;white-space:normal;font-size:.93em;margin-bottom:.28em}
+.pair .until{display:inline;margin-left:.45em;font-size:.76em}
+.pair article section>div{font-size:1em;overflow-wrap:anywhere}
+.pair article.past{font-size:.78em}
+.pair article section{flex:none}

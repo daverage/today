@@ -37,29 +37,47 @@ function note(array $event): string {
     if(preg_match('/^.{300}/us',$text,$start)&&$start[0]!==$text)$text=preg_replace('/\s+\S*$/u','',$start[0]).'…';
     return $text;
 }
-function snapshot(string $calendar): array {
+// Keep the choice in the encrypted session. Sync never takes IDs from the browser.
+function selection(array $input):array{
+    $ids=$input['calendars']??[$input['calendar']??null];
+    if(!is_array($ids)||!array_is_list($ids)||!$ids||count($ids)>5)return [];
+    foreach($ids as $id)if(!is_string($id)||$id==='')return [];
+    if(count(array_unique($ids))!==count($ids))return [];
+    $available=array_column(calendars(),'name','id');
+    $names=[];
+    foreach($ids as $id){
+        if(!isset($available[$id]))return [];
+        $names[]=$available[$id];
+    }
+    return [$ids,$names];
+}
+function snapshot(string|array $selection): array {
     $start=new DateTimeImmutable('today',new DateTimeZone('UTC'));
     $from=$start->modify('-1 day'); $until=$start->modify('+16 days');
     $args=['singleEvents'=>'true','orderBy'=>'startTime','maxResults'=>2500,
         'timeMin'=>$from->format(DATE_ATOM),'timeMax'=>$until->format(DATE_ATOM),
         'fields'=>'nextPageToken,items(status,summary,location,description,start,end,attendees(self,responseStatus))'];
-    $url='https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($calendar).'/events?';
     $rows=[];
-    do {
-        $page=readGoogle($url.http_build_query($args));
-        if(!is_array($page['items']??null))throw new RuntimeException();
-        foreach($page['items'] as $event){
-            if(($event['status']??'')==='cancelled'||declined($event))continue;
-            $all=isset($event['start']['date']);$field=$all?'date':'dateTime';
-            $times=[];
-            foreach(['start','end'] as $part){
-                if(empty($event[$part][$field]))throw new RuntimeException();
-                $times[]=(new DateTimeImmutable($event[$part][$field],new DateTimeZone('UTC')))->getTimestamp()*1000;
+    // Finish every page of every calendar before replacing the offline copy.
+    foreach((array)$selection as $slot=>$calendar){
+        $url='https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($calendar).'/events?';
+        unset($args['pageToken']);
+        do {
+            $page=readGoogle($url.http_build_query($args));
+            if(!is_array($page['items']??null))throw new RuntimeException();
+            foreach($page['items'] as $event){
+                if(($event['status']??'')==='cancelled'||declined($event))continue;
+                $all=isset($event['start']['date']);$field=$all?'date':'dateTime';
+                $times=[];
+                foreach(['start','end'] as $part){
+                    if(empty($event[$part][$field]))throw new RuntimeException();
+                    $times[]=(new DateTimeImmutable($event[$part][$field],new DateTimeZone('UTC')))->getTimestamp()*1000;
+                }
+                $rows[]=[$times[0],$times[1],$all,$event['summary']??'Appointment',note($event),$slot];
             }
-            $rows[]=[$times[0],$times[1],$all,$event['summary']??'Appointment',note($event)];
-        }
-        $args['pageToken']=$page['nextPageToken']??'';
-    }while($args['pageToken']!=='');
+            $args['pageToken']=$page['nextPageToken']??'';
+        }while($args['pageToken']!=='');
+    }
     return ['rows'=>$rows,'from'=>$from->getTimestamp()*1000,'until'=>$until->getTimestamp()*1000,'read'=>time()*1000];
 }
 const HOME='https://today.marczewski.me.uk';
@@ -176,15 +194,14 @@ try{
     }
     if(!hash_equals($session['id'],$_SERVER['HTTP_X_DISPLAY']??''))stop(409,'This display has changed.');
     if($action==='choose'&&!isset($session['calendar'])){
-        $wanted=json_decode(file_get_contents('php://input'),true)['calendar']??null;
-        foreach(calendars() as $cal){
-            if($cal['id']!==$wanted)continue;
-            $data=snapshot($wanted);
-            $session['calendar']=$wanted;
-            put('auth',$session,180*86400);
-            reply($data+['name'=>$cal['name']]);
-        }
-        stop(400,'Choose a calendar from this account.');
+        $input=json_decode(file_get_contents('php://input'),true);
+        $choice=is_array($input)?selection($input):[];
+        if(!$choice)stop(400,'Choose one to five different calendars from this account.');
+        [$ids,$names]=$choice;
+        $data=snapshot($ids);
+        $session['calendar']=$ids;
+        put('auth',$session,180*86400);
+        reply($data+['name'=>$names[0],'names'=>$names]);
     }
     if($action==='sync'&&isset($session['calendar']))reply(snapshot($session['calendar']));
     stop(400,'Please choose a calendar again.');

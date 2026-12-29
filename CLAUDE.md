@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Today is a full-screen clock and daily plan display for one Google Calendar, left running unattended on a tablet, often for someone who needs large, simple text and never touches it. Plain HTML/CSS/JS plus PHP 8.1+ (cURL, Sodium). No framework, build step or dependencies.
+Today is a full-screen clock and daily plan display for up to five calendars from one Google account, left running unattended on a tablet, often for someone who needs large, simple text and never touches it. Plain HTML/CSS/JS plus PHP 8.1+ (cURL, Sodium). No framework, build step or dependencies.
 
-The main viewers are people with dementia. The display must be understood at a glance and never need a touch: show state by look (one solid block for now, or a tinted block for what comes next when nothing is on, a warm tinted, outlined block when it is about to start, faded and crossed out for finished), not by labels to read, and never make two things compete for attention.
+Viewers include people with dyslexia, dementia or other difficulties reading or remembering plans. The display must be understood at a glance and never need a touch: show state by look (one solid block for now, or a tinted block for what comes next when nothing is on, a warm tinted, outlined block when it is about to start, faded and crossed out for finished), not by labels to read, and never make two things compete for attention.
 
 ## Commands
 
@@ -43,12 +43,12 @@ Deployment is a manual upload, `sw.js` last (START-HERE.md).
 **Keep calendar contents and credentials out of server storage and logs.** This is a firm requirement and a promise made in the README, `index.html` and `privacy.html`. Events pass through `api.php` to the browser's localStorage. Session state lives in encrypted `__Host-today-*` cookies (`put`/`get` in `api.php`), with a key derived from the OAuth client secret, so rotating the secret signs out every display:
 
 - `flow`: OAuth state and PKCE verifier, 10 minutes
-- `auth`: session id, refresh token and chosen calendar; 15 minutes until a calendar is chosen, then 180 days, renewed whenever the access token is refreshed
+- `auth`: session id, refresh token and chosen calendar IDs (older sessions hold one string); 15 minutes until a calendar is chosen, then 180 days, renewed whenever the access token is refreshed
 - `access`: short-lived access token
 
-**Request flow.** `app.js` `call()` POSTs to `api.php?action=start|list|choose|sync|logout` with `X-Today: 2` and `X-Display: <session id>`. `callback.php` just defines `TODAY_RETURN` and includes `api.php`, which returns to the page with a hash (`#choose`, `#failed`, ...) handled at the end of `app.js`. A session's calendar cannot be changed once chosen: switching means full Google consent again, so someone at the tablet cannot browse other calendars. A 409 (session id mismatch) wipes the display; any other sync error must keep showing the last snapshot.
+**Request flow.** `app.js` `call()` POSTs to `api.php?action=start|list|choose|sync|logout` with `X-Today: 2` and `X-Display: <session id>`. `callback.php` just defines `TODAY_RETURN` and includes `api.php`, which returns to the page with a hash (`#choose`, `#failed`, ...) handled at the end of `app.js`. A session's selection cannot be changed once chosen: switching means full Google consent again, so someone at the tablet cannot browse other calendars. A 409 (session id mismatch) wipes the display; any other sync error must keep showing the last snapshot.
 
-**Snapshot format**, shared by `snapshot()` in `api.php` and `display.js`: `{rows:[[startMs,endMs,allDay,title,note]],from,until,read}`. All-day events are UTC midnights and timed events are real instants; `eventsOn()` compares them differently.
+**Snapshot format**, shared by `snapshot()` in `api.php` and `display.js`: `{rows:[[startMs,endMs,allDay,title,note,slot]],from,until,read}`. The zero-based slot follows selection order and defaults to zero for older snapshots. Use short labels alongside colours. Pair equal start times only when space allows. All-day events are UTC midnights and timed events are real instants; `eventsOn()` compares them differently.
 
 **Front end.** `display.js` loads first and owns rendering; `app.js` uses its globals (`el`, `show`, ...). There are no modules. `tick()` runs every second, but `layout()` rebuilds the list only when the day's data changes, `nextChange` passes, or the viewport changes. Anything new that depends on time must feed into `nextChange`, or into the `key` in `render()` as the stale flag does. The chosen size is a maximum: `layout()` steps `--scale` down until what is on now and next fits whole. When the list overflows, `fitRows()` shortens `main` to end on a whole row and `#more` counts the rest. By default the list cannot be scrolled, so a touch never moves anything; the `scroll` setting allows it, and the list returns to the top after a minute. The viewer must be able to tell when plans are old: `showStale()` says so after five minutes during daytime, allowing extra time for overnight polling, or at once if sign-in is lost (`signInLost`).
 
