@@ -25,12 +25,20 @@ function tick(now=new Date(),independent=false){
  previous=+now
  if(independent){clockAt=+now;clockBeat++}
 }
-function addRow([a,b,all,title,note],i,base){
+let calendarLabels=[],hideIdentity=false
+function calendarBadge(name,slot){
+ const badge=document.createElement('span')
+ badge.className='source';badge.dataset.slot=slot;badge.textContent=name
+ return badge
+}
+function addRow([a,b,all,title,note,slot=0,uid,slots=[slot]],i,base){
    const row=document.createElement('article'),t=new Date(a)
+   row.dataset.start=a
    row.dataset.id=i+':'+a
    const before=!all&&t.toDateString()!==base.toDateString()
    text(row,'div',all?'All day':before?'Continues':hour(t)+(use24?'':' '+period(t)),'when')
    const box=text(row,'section','')
+   if(!hideIdentity&&calendarLabels.length>1)for(const source of slots)box.append(calendarBadge(calendarLabels[source],source))
    text(box,'div',title||'Appointment')
    if(note)text(box,'p',note)
    return row
@@ -43,13 +51,18 @@ function until(end,now){
  if(end<=day(2))return 'until tomorrow'
  return 'until '+fmt(e,end<day(7)?{weekday:'long'}:{day:'numeric',month:'short'})
 }
-// Three or more all-day events share one row, so that they are all seen.
+// Multiple all-day events share one row, so that they are all seen.
 function groupAllDay(rows){
  const group=document.createElement('article');group.className='group'
  group.dataset.id='all';group.dataset.count=rows.length
  text(group,'div','All day','when')
  const box=text(group,'section','')
- for(const row of rows){text(box,'div',row.querySelector('section div').textContent);row.remove()}
+ for(const row of rows){
+   const item=text(box,'div',row.querySelector('section div').textContent)
+   item.prepend(...[...row.querySelectorAll('.source')].map(b=>b.cloneNode(true)))
+   const note=row.querySelector('p')
+   if(note)item.append(note.cloneNode(true))
+ }
  return group
 }
 // When they cannot all fit, they take turns in one row. Normally nobody can scroll, so none may stay hidden.
@@ -63,7 +76,6 @@ function takeTurns(rows){
   const item=text(box,'div','','turn')
   item.append(...row.querySelector('section').cloneNode(true).childNodes)
  }
- main.prepend(turns)
  return turns
 }
 function showTurn(now){
@@ -80,6 +92,8 @@ function fits(node){
 }
 // The chosen size is the largest to use. Step down until what is on now and next can be read in full.
 function layout(now){
+ document.body.classList.toggle('busyDay',today.length>=3)
+ document.body.classList.remove('plansFirst')
  const steps=[1.38,1.3,1.24,1.18,1.12,1.06,1,.93,.86].filter(s=>s<=scale)
  const room=steps.map(s=>s>=Math.min(1,scale)?tryScale(s,now):-1)
  let best=room.indexOf(3)
@@ -94,7 +108,21 @@ function tryScale(s,now,final){
  return arrange(now,final)
 }
 // Returns 3 if what is on now, next and the all-day row fit, 2 if only now and next do, 1 if only the first does, 0 if not even that.
-function arrange(now,final){
+// A pair is one layout unit, but each appointment keeps its own time, notes and state.
+function timeBlocks(rows,wide){
+ if(!wide)return rows
+ const blocks=[]
+ for(let i=0;i<rows.length;i++){
+   const a=rows[i],b=rows[i+1]
+   if(b&&a.dataset.start===b.dataset.start){
+     const pair=document.createElement('div')
+     pair.className='pair';pair.append(a,b);blocks.push(pair);i++
+   }else blocks.push(a)
+ }
+ return blocks
+}
+function arrange(now,final,allowPairs=true){
+ main.classList.remove('dense','essentials')
  nextChange=Infinity
  replaceContent(main)
  main.style.flex=el('more').style.flex='';el('more').hidden=true
@@ -127,45 +155,78 @@ function arrange(now,final){
    if(near){row.classList.add('near');text(row.querySelector('.when'),'span','Soon','until')}
  })
  }
- // One or two all-day events lead. More would crowd out appointments, so they go below them all. Finished ones go last.
+ // Keep starts within an hour of the next appointment together, without changing Soon.
  const isNext=([row])=>row.classList.contains('next')
  const first=[...active,...upcoming.filter(isNext)].map(([row])=>row)
- const timed=[...first,...upcoming.filter(u=>!isNext(u)).map(([row])=>row)]
- upcoming.filter(u=>!isNext(u)).forEach(([row])=>row.classList.add('later'))
- const group=allDay.length>2&&groupAllDay(allDay)
+ const metrics=getComputedStyle(main)
+ const width=main.clientWidth-parseFloat(metrics.paddingLeft)-parseFloat(metrics.paddingRight)
+ const wide=allowPairs&&width>=Math.max(400,14*parseFloat(metrics.fontSize))
+ const priority=timeBlocks(first,wide)
+ const cutoff=upcoming.length?upcoming[0][1]+3600000:0
+ const later=upcoming.filter(u=>!isNext(u))
+ const nearby=timeBlocks(later.filter(([,a])=>a<=cutoff).map(([row])=>row),wide)
+ const distant=timeBlocks(later.filter(([,a])=>a>cutoff).map(([row])=>row),wide)
+ const finished=timeBlocks(done,wide)
+ later.forEach(([row])=>row.classList.add('later'))
+ const group=allDay.length>1&&groupAllDay(allDay)
  let turns=null
- main.append(...(group?[...timed,group]:[...allDay,...timed]),...done)
+ main.append(...priority,...nearby,...distant,...(group?[group]:allDay),...finished)
  if(!today.length)text(main,'div',empty).id='message'
- if(focusOnly&&first.length)replaceContent(main,...first)
+ if(focusOnly&&first.length)replaceContent(main,...priority)
  const showTomorrow=previewTomorrow&&!active.length&&!upcoming.length&&tomorrow.length>0
  const overflow=()=>main.scrollHeight>main.clientHeight+1
  const addTomorrow=()=>{
    if(!showTomorrow)return
    const next=new Date(clock.getFullYear(),clock.getMonth(),clock.getDate()+1)
    text(main,'h3','Tomorrow, '+fmt(next,{weekday:'long'}),'tomorrow')
-   tomorrow.forEach((event,i)=>{const row=addRow(event,'t'+i,next);row.classList.add('later');main.append(row)})
+   const rows=tomorrow.map((event,i)=>{const row=addRow(event,'t'+i,next);row.classList.add('later');return row})
+   main.append(...rows.filter((_,i)=>tomorrow[i][2]),...timeBlocks(rows.filter((_,i)=>!tomorrow[i][2]),wide))
  }
  addTomorrow()
  if(focusOnly||pastMode===1||(pastMode===0&&overflow())){
-   done.forEach(row=>row.hidden=true)
+   finished.forEach(row=>row.hidden=true)
    if(done.length&&done.length===today.length){
      const line=document.createElement('div')
      line.id='message';line.textContent=staleSince(now)?'No more saved plans for today':'No more plans for today'
      main.prepend(line)
    }
  }
- const pin=first[0]
- if(group&&group.isConnected&&overflow()){group.remove();turns=takeTurns(allDay)}
+ const pin=priority[0]
+ // Give all-day reminders a slot before distant plans on crowded days.
+ if(allDay.length&&(group||allDay[0]).isConnected&&overflow()){
+   const reminder=group||allDay[0]
+   if(distant.length)distant[0].before(reminder)
+   if(group&&overflow()&&!fits(group)){
+     turns=takeTurns(allDay)
+     group.replaceWith(turns)
+   }
+ }
  let level=3
  if(pin&&overflow()){
-   if(!fits(first[first.length-1]))main.prepend(...first)
-   level=fits(first[first.length-1])?!turns||fits(turns)?3:2:fits(pin)?1:0
+   if(!fits(priority[priority.length-1]))main.prepend(...priority)
+   level=fits(priority[priority.length-1])?!turns||fits(turns)?3:2:fits(pin)?1:0
+   if(level<2&&first.length>1){
+     // Fit the urgent titles together before spending space on notes.
+     if(!matchMedia('(orientation:landscape)').matches&&el('weatherView')?.parentElement===el('side'))
+       document.body.classList.add('plansFirst')
+     main.classList.add('dense')
+     const tail=priority[priority.length-1]
+     if(!fits(tail))main.classList.add('essentials')
+     if(fits(tail))level=2
+     else{
+       // Reserve the second block for the next departure even if many events are active.
+       const next=priority.find(block=>block.matches('.next')||block.querySelector('.next'))
+       if(next&&next!==pin)pin.after(next)
+       level=fits(pin)?1:0
+     }
+   }
+   if(!level&&pin.matches('.pair'))return arrange(now,final,false)
    if(!final)return level
    pin.classList.add('pinned')
    // Notes are shortened first. Only a very long title and notes need the compact row.
    if(!level)pin.classList.add('brief')
    if(!level&&!fits(pin)){
-     const box=pin.querySelector('section'),label=box.firstElementChild,note=box.querySelector('p')
+     const box=pin.querySelector('section'),label=box.querySelector('div'),note=box.querySelector('p')
      const details=document.createElement('div')
      details.className='details'
      if(note)details.append(note)
@@ -201,12 +262,12 @@ function expandNotes(first){
      if(row.dataset.id?.startsWith('t')||row.matches('.turns'))continue
      const note=row.querySelector('p')
      if(!note)continue
-     const later=row.matches('.later')
+     const later=row.matches('.later')||!note.clientHeight
      if(!later&&note.scrollHeight<=note.clientHeight+1)continue
      note.style.display='-webkit-box'
      note.style.webkitLineClamp='unset'
      if(edge.getBoundingClientRect().bottom<=limit)continue
-     let low=later?0:row.matches('.brief')?2:3,high=Math.ceil(main.clientHeight/parseFloat(getComputedStyle(note).fontSize))+1
+     let low=later?0:main.classList.contains('dense')?1:row.matches('.brief')?2:3,high=Math.ceil(main.clientHeight/parseFloat(getComputedStyle(note).fontSize))+1
      while(high-low>1){
        const mid=Math.floor((high+low)/2)
        note.style.webkitLineClamp=String(mid)
@@ -261,10 +322,13 @@ main.addEventListener('scroll',()=>{
 },{passive:true})
 // A healthy quiet night must not show an overdue warning between scheduled checks.
 let quietUntil=0
-function staleSince(now){return data.read&&now>=Math.max(data.read+staleAfter,quietUntil)?data.read:0}
+function staleSince(now){return data.read&&(data.failed?.length||now>=data.until||now>=Math.max(data.read+staleAfter,quietUntil))?data.read:0}
 function showStale(now){
  const since=staleSince(now),ask=signInLost||(since&&now-since>=askAfter),who=el('contactNameView').textContent
  const parts=[]
+ if(data.rows&&now>=data.until)parts.push(data.failed?.length?'Missing plans for '+data.failed.map(i=>calendarLabels[i]).join(', ')+'.':'Calendar coverage has ended.')
+ else if(data.failed?.length)parts.push('Saved plans for '+data.failed.map(i=>calendarLabels[i]).join(', ')+'.')
+ else if(data.read&&now<data.until&&+new Date(new Date(now).setHours(24,0,0,0))>data.until)parts.push('Only part of today is saved.')
  if(data.read&&ask)parts.push(who?'Please ask '+who+' to check this screen.':'This screen needs checking.')
  if(since){
    const d=new Date(since)
@@ -278,10 +342,27 @@ function showStale(now){
 }
 function eventsOn(y,m,d){
  const start=+new Date(y,m,d),end=+new Date(y,m,d+1),utc=Date.UTC(y,m,d)
- return (data.rows||[]).filter(([a,b,all])=>{
+ const rows=(data.rows||[]).filter(([a,b,all])=>{
   const lo=all?utc:start, hi=all?utc+86400000:end
   return a<hi && Math.max(a+1,b)>lo
  }).sort((a,b)=>Number(b[2])-Number(a[2])||a[0]-b[0])
+ // Only merge copies of the same identified occurrence at the same actual times.
+ const seen=new Map(),merged=[]
+ for(const row of rows){
+   const [a,b,all,,,slot=0,uid]=row
+   const key=uid&&[uid,a,b,all].join(':')
+   const copy=key&&seen.get(key)
+   if(copy&&!copy[7].includes(slot)){
+     copy[7].push(slot)
+     if(data.failed?.includes(copy[5])&&!data.failed.includes(slot)){
+       copy[3]=row[3];copy[4]=row[4];copy[5]=slot
+     }
+   }else if(key){
+     const item=[...row.slice(0,7),[slot]]
+     seen.set(key,item);merged.push(item)
+   }else merged.push(row)
+ }
+ return merged
 }
 function partOfDay(h){return h>=21?'night time':h<6?'early morning':h<12?'morning':h<18?'afternoon':'evening'}
 // Draw the dial once, only for displays that need it.
@@ -334,15 +415,15 @@ function render(now){
  showStale(+now)
  // Going stale, or recovering, rebuilds the list just as a new day does.
  const stale=!!staleSince(+now)
- let key=now.toDateString()+now.getTimezoneOffset()+stale
+ let key=now.toDateString()+now.getTimezoneOffset()+stale+(+now>=data.until)
  if(day===key)return
  day=key
  el('weekday').textContent=fmt(now,{weekday:'long'})
  el('full').textContent=fmt(now,{day:'numeric',month:'long',year:'numeric'})
  const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),start=+new Date(y,m,d)
- const rows=eventsOn(y,m,d),next=eventsOn(y,m,d+1)
- const none=!data.rows?'Waiting for calendar':start<data.from||start>=data.until?'Calendar unavailable':stale?'No saved plans for today':'No plans for today'
- const state=JSON.stringify([key,use24,rows,next,rows.length?'':none])
+ const rows=eventsOn(y,m,d),next=+new Date(y,m,d+2)<=data.until?eventsOn(y,m,d+1):[]
+ const none=!data.rows?'Waiting for calendar':start<data.from||+now>=data.until||+new Date(y,m,d+1)>data.until?'Calendar unavailable':stale?'No saved plans for today':'No plans for today'
+ const state=JSON.stringify([key,use24,hideIdentity,calendarLabels,rows,next,rows.length?'':none])
  if(state===last)return
  today=rows;tomorrow=next;empty=none;last=state;replaceContent(main);main.scrollTop=0
  return true
@@ -361,7 +442,24 @@ function show(snapshot,clock24=false,size=1,theme=0,mode=0,night=0,soon=3){
 // tick on every sync, so counting those calls would mask a stalled timer.
 let clockBeat=0,clockAt=0,layoutComplete=false
 function clockStep(){tick(new Date(),true);if(!window.ResizeObserver)remeasure()}
+function priorityVisible(){
+ const bounds=main.getBoundingClientRect()
+ const within=node=>{
+  if(!node)return false
+  const r=node.getBoundingClientRect(),style=getComputedStyle(node)
+  return !!node.textContent.trim()&&style.visibility==='visible'&&style.opacity!=='0'&&r.width>0&&r.height>0&&
+   r.top>=Math.max(0,bounds.top)-2&&r.bottom<=Math.min(innerHeight,bounds.bottom)+2&&
+   r.left>=bounds.left-2&&r.right<=bounds.right+2&&node.scrollWidth<=node.clientWidth+2
+ }
+ const rows=[...main.querySelectorAll('article.current,article.next')]
+ const now=Date.now()
+ const scheduled=today.filter(([a,b,all])=>!all&&Math.max(a,b)>now)
+ const next=scheduled.find(([a])=>a>now)
+ if(rows.length!==scheduled.filter(([a])=>a<=now||a===next?.[0]).length)return false
+ return rows.every(row=>within(row.querySelector('.when'))&&within(row.querySelector('section>div')))
+}
 function displayHealthy(snapshot){
+ if(snapshot.failed?.length||!priorityVisible())return false
  const now=new Date(),age=+now-clockAt
  if(age<0||age>4000||snapshot!==data||!layoutComplete||document.hidden)return false
  if(!(data.from<=+now&&+now<data.until)||el('time').textContent!==hour(now)||

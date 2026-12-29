@@ -1,6 +1,6 @@
 """Optional integration test. Requires Playwright for Python with Chromium.
 Uses a local copy, simulated calendar responses and intercepted check-ins.
-Runs everything, or one independent part: checkins, layouts, view, weather, clock or reliability.
+Runs everything, or one independent part: busy, checkins, layouts, view, weather, clock, accounts, multi or reliability.
 """
 import datetime
 import functools
@@ -29,7 +29,239 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
     errors = []
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
-    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'clock', 'reliability'), part
+    assert part in ('all', 'busy', 'checkins', 'layouts', 'view', 'weather', 'clock', 'accounts', 'multi', 'reliability'), part
+    if part in ('all','busy'):
+        page=browser.new_page(service_workers='block',timezone_id='UTC')
+        page.set_default_timeout(4000)
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.route('**/api.php*',lambda r:r.fulfill(status=503,json={'error':'Unavailable'}))
+        page.clock.install(time=datetime.datetime(2026,12,29,13,50,tzinfo=datetime.timezone.utc))
+        page.goto(url)
+        page.evaluate("""()=>{
+          const d=Date.UTC(2026,11,29),h=36e5,names=['Calendar 1','Family calendar']
+          const rows=[[0,24,true,'Alex on leave','',1],[0,24,true,'School holiday','',1],
+            [11.5,12,false,'Dentist','',1],[14.75,15.25,false,'Hospital visit','Sam is picking you up at 2:15',0],
+            [14.75,15.5,false,'Check-up at hospital','Lee will pick you up at 2:20pm',1],
+            [15.5,16,false,'Hair appointment','',1]].map(([a,b,...rest])=>[d+a*h,d+b*h,...rest])
+          storeConfig({id:'demo',format:1,theme:4,size:1,past:2,names,labels:names,snapshot:{read:Date.now(),from:d-h,until:d+240*h,rows}})
+        }""")
+        for hidden in [0,1,0]:
+            page.evaluate('settings()')
+            page.select_option('#identity',index=hidden)
+            page.click('#save')
+            if hidden:page.reload()
+            for w,l in [(360,730),(760,325),(1024,768),(768,1024)]:
+                page.set_viewport_size(dict(width=w,height=l))
+                page.wait_for_timeout(250)
+                if os.getenv('SHOTS'):page.screenshot(path='%s/busy%d-%d.png'%(os.environ['SHOTS'],w,hidden))
+                assert page.locator('main .source').count()==(0 if hidden else 6)
+                assert page.locator('main .pair').count()==(0 if w==360 else 1)
+                assert page.evaluate("""()=>{
+                  const rows=[...main.querySelectorAll('article')],limit=main.getBoundingClientRect().bottom
+                  return priorityVisible()&&rows[0].matches('.next')&&rows[1].matches('.next')&&
+                    rows[2].matches('.later')&&rows[2].querySelector('.when').textContent==='15:30'&&
+                    rows[2].getBoundingClientRect().bottom<=limit+1&&rows[3].matches('.group')&&
+                    rows[3].dataset.count==='2'&&main.scrollWidth<=main.clientWidth+1&&
+                    rows.slice(0,2).every(r=>{
+                      const note=r.querySelector('p')
+                      return note.clientHeight>0&&note.scrollHeight<=note.clientHeight+1
+                    })
+                }"""),(w,l,hidden)
+        page.evaluate("""()=>{
+          const d=Date.UTC(2026,11,29),h=36e5
+          storeConfig({...config,past:0,snapshot:{...config.snapshot,
+            rows:config.snapshot.rows.concat(Array.from({length:9},(_,i)=>[d+(17+i/2)*h,d+(17.5+i/2)*h,false,'Later '+i,'',1]))}})
+        }""")
+        assert page.locator('article.past').is_hidden()
+        assert page.evaluate("main.querySelector('.later').compareDocumentPosition(main.querySelector('[data-id=all]'))&4")
+        assert page.evaluate("main.querySelector('[data-id=all]').compareDocumentPosition(main.querySelectorAll('.later')[1])&4")
+        assert not errors,errors
+        print('PASS calendar names, paired notes, nearby starts and all-day reminders')
+        page.close()
+    if part in ('all','accounts'):
+        ctx=browser.new_context(viewport={'width':375,'height':750},service_workers='block')
+        page=ctx.new_page()
+        page.set_default_timeout(5000)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        chosen=[]
+        def simulate(r):
+            action=r.request.url.split('action=')[1]
+            n=len(chosen)
+            base={'read':1700000000000,'from':1,'until':4000000000000,'rows':[]}
+            if action=='list':
+                who='home' if not n or n==2 else 'office'
+                return r.fulfill(json=dict(id='s'+str(n),items=[dict(id=who+'@example.org',name=who.title(),primary=True),
+                    dict(id=who+'2',name='Shared diary')],matches=[dict(slot=0,id='home@example.org')] if n==2 else []))
+            if action=='choose':
+                body=r.request.post_data_json
+                chosen.append(body)
+                return r.fulfill(json=dict(base,names=['Home'] if not n else [None,'Office','Shared diary'],sameOwner=n>0,priorSlots=[0,None,None] if n else [None]))
+            if action=='start':
+                return r.fulfill(json={'url':url+'?round='+str(n)+'#choose'})
+            return r.fulfill(json=base)
+        page.route('**/api.php*',simulate)
+        page.goto(url+'#choose')
+        page.locator('#calendars input').first.check()
+        page.click('#addAnother')
+        page.wait_for_selector('#priorCalendars input')
+        assert page.locator('#priorCalendars input').first.is_checked()
+        assert page.is_disabled('#selectCalendar')
+        page.locator('#calendars input').first.check()
+        page.locator('#calendars input').last.check()
+        assert page.inner_text('#chosenCount')=='3 of 5 selected'
+        assert page.evaluate("el('landing').scrollWidth<=innerWidth")
+        page.click('#selectCalendar')
+        page.wait_for_selector('#clock')
+        assert chosen[-1]['order']==[0,None,None] and chosen[-1]['previous']=='s0'
+        assert page.evaluate('config.names')==['Home','Office','Shared diary']
+        page.evaluate('settings()')
+        assert 'office@example.org' in page.inner_text('#selectedList')
+        page.click('#manage')
+        page.wait_for_selector('#calendars input')
+        assert page.locator('#calendars input').first.is_checked()
+        assert page.locator('#priorCalendars input:checked').count()==2
+        page.click('#backToPlans')
+        assert page.evaluate("config.id==='s1'&&!choosing")
+        assert not errors,errors
+        ctx.close()
+        print('PASS adding an account, combined selection, editing and cancelling')
+    if part in ('all','multi'):
+        ctx = browser.new_context(viewport={'width':1024,'height':768},service_workers='block',timezone_id='UTC')
+        page = ctx.new_page()
+        page.set_default_timeout(5000)
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        now = datetime.datetime(2026,6,10,10,30,tzinfo=datetime.timezone.utc)
+        page.clock.install(time=now)
+        ms = int(now.timestamp()*1000)
+        names = ['Family','Care','Work','Friends','Travel','Other']
+        order = [2,1,0,3,4]
+        data = dict(read=ms, **{'from':ms-86400000}, until=ms+10*86400000,
+                    rows=[[ms+offset*60000,ms+(offset+60)*60000,False,title,'Bring your coat' if not i else '',i]
+                          for i,(offset,title) in enumerate(zip([-30,-30,60,60,180],['Call Jo','Visit','Lunch','Walk','Train']))])
+        selected = []
+        def respond(r):
+            if 'action=activate' in r.request.url:return r.fulfill(json={'ok':True})
+            if 'action=list' in r.request.url:
+                return r.fulfill(json=dict(id='many',items=[dict(id=str(i),name=n) for i,n in enumerate(names)]))
+            if 'action=choose' in r.request.url:
+                selected.extend(r.request.post_data_json['calendars'])
+                return r.fulfill(json=dict(data,name='Work',names=[names[i] for i in order]))
+            return r.fulfill(status=503,json={'error':'Unavailable'})
+        page.route('**/api.php*',respond)
+        page.goto(url+'#choose')
+        page.wait_for_selector('#calendars input')
+        assert page.is_disabled('#selectCalendar')
+        for i in order:
+            page.locator('#calendars input').nth(i).check()
+        assert page.locator('#calendars input').last.is_disabled()
+        page.click('#selectCalendar')
+        page.wait_for_selector('main .pair')
+        assert selected==list(map(str,order))
+        assert page.locator('main .source').all_text_contents()==[names[i] for i in order]
+        page.evaluate('settings()')
+        page.click('#refreshOptions summary')
+        assert '345' in page.inner_text('#estimate')
+        page.fill('#lowStart','19:00')
+        assert '315' in page.inner_text('#estimate')
+        page.fill('#lowStart','23:00')
+        assert '375' in page.inner_text('#estimate')
+        page.fill('#lowStart','21:00')
+        page.locator('#rates select').first.select_option('1440')
+        assert '277' in page.inner_text('#estimate')
+        page.click('#save')
+        page.evaluate('''async()=>{
+          const original=call,calls=[]
+          call=async(action,id,payload)=>{
+            calls.push(payload.slots)
+            return {checked:payload.slots,from:1,until:4e12,read:Date.now(),rows:config.snapshot.rows.filter(r=>payload.slots.includes(r[5]))}
+          }
+          resume();resume()
+          if(calls.length)throw Error('redundant refresh')
+          config.snapshot.sources.forEach(s=>s.checkedAt-=16*minute)
+          await poll()
+          if(JSON.stringify(calls)!=='[[1,2,3,4]]'||config.snapshot.rows.length!==5)throw Error('due only')
+          call=original
+        }''')
+        for theme in range(6):
+            page.evaluate('i=>storeConfig({...config,theme:i})',theme)
+            colours=page.locator('main .source').evaluate_all('a=>a.map(n=>getComputedStyle(n).backgroundColor)')
+            assert len(set(colours))==5, colours
+        for kind in ['current','next']:
+            a,b=page.locator('.pair article.'+kind).evaluate_all('a=>a.map(n=>n.getBoundingClientRect())')
+            assert a['top']==b['top'] and a['right']<b['left']
+        page.evaluate('settings()')
+        page.click('#advanced summary')
+        page.locator('#current input').first.fill('Office')
+        page.click('#save')
+        page.set_viewport_size({'width':375,'height':740})
+        page.wait_for_selector('.pair',state='detached')
+        assert page.locator('main .source').first.inner_text()=='Office'
+        page.reload()
+        page.wait_for_selector('main .source')
+        assert page.locator('main .source').first.inner_text()=='Office'
+        assert page.locator('main article').count()==5
+        page.unroute('**/api.php*')
+        page.route('**/api.php*',lambda r:r.fulfill(status=200,content_type='text/html',body='<b>Parse error</b> private server path'))
+        page.evaluate('sync()')
+        assert 'unexpected response (HTTP 200)' in page.evaluate('error'), page.evaluate('error')
+        assert 'private server path' not in page.evaluate('error')
+        assert page.locator('main article').count()==5
+        page.unroute('**/api.php*')
+        page.route('**/api.php*',lambda r:r.fulfill(json=data))
+        page.evaluate('sync()')
+        assert not page.evaluate('error') and page.locator('main article').count()==5
+        # A failed source keeps only its own old rows. Confirmed copies share one title.
+        page.evaluate("""()=>{
+          const n=Date.now(),h=3600000,assert=(ok,hint)=>{if(!ok)throw Error(hint)}
+          const event=(i,key,title)=>[n-5000,n+h,false,title,'',i,key]
+          const base={read:n,from:n-86400000,until:n+14*86400000}
+          saveSnapshot('many',{...base,rows:[event(0,'same','Visit'),event(1,'same','Visit'),event(2,'other','Visit')]})
+          assert(main.querySelectorAll('article').length===2&&main.querySelectorAll('.source').length===3,'occurrence identity')
+          saveSnapshot('many',{...base,read:n+1,failed:[1],rows:[event(0,'new','Changed')]})
+          assert(main.innerText.includes('Changed')&&main.innerText.includes('Visit')&&config.snapshot.rows.length===2,'partial sync')
+          assert(config.snapshot.sources[1].read===n&&config.snapshot.sources[0].read===n+1,'separate ages')
+          assert(!displayHealthy(data)&&!el('stale').hidden,'partial must not ping')
+          const old=config.snapshot
+          try{saveSnapshot('many',{...base,rows:[[1,2,false,{},'bad',0]]})}catch{}
+          assert(config.snapshot===old,'malformed update')
+          localStorage.setItem(contactKey,'{"contactName":"Old"}')
+          const real=Storage.prototype.setItem
+          Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError')}
+          try{saveSnapshot('new',{...base,rows:[],names:['New']},true)}catch{}finally{Storage.prototype.setItem=real}
+          assert(config.snapshot===old&&localStorage.getItem(contactKey),'rollback')
+          saveSnapshot('new',{...base,rows:[],names:['New']},true)
+          assert(!localStorage.getItem(contactKey)&&!localStorage.getItem(checkinKey),'reassignment')
+          saveSnapshot('new',{...base,until:n-1,read:n-1000,rows:[]})
+          assert(main.textContent.includes('Calendar unavailable'),'expired cache')
+        }""")
+        for width,height in [(360,640),(844,390),(1024,768),(1280,800),(768,1024)]:
+            page.set_viewport_size(dict(width=width,height=height))
+            page.evaluate("""()=>{
+              const n=Date.now(),names=['Home','Work','Care','School','Family']
+              const rows=names.map((name,i)=>[n-10000,n+3600000,false,'Appointment '+(i+1),'Please bring your letter and ask for Jo at the desk',i])
+              rows[4]=[n+600000,n+1000000,false,'Taxi','',4]
+              storeConfig({id:'new',names,labels:names,snapshot:{from:n-86400000,until:n+14*86400000,read:n,rows}})
+              remeasure();clockStep()
+            }""")
+            assert page.evaluate('priorityVisible()&&displayHealthy(data)'), (width,height,page.inner_text('main'))
+            assert page.evaluate("""()=>{main.querySelector('.next section').style.visibility='hidden';return !displayHealthy(data)}""")
+        page.focus('#clock')
+        page.keyboard.press('Enter')
+        page.select_option('#preset',index=1)
+        page.check('#settingsButton')
+        page.click('#refreshOptions summary')
+        page.fill('#lowStart','19:00')
+        page.fill('#lowEnd','07:30')
+        page.select_option('#spacing',index=1)
+        page.click('#save')
+        assert page.evaluate("config.focusMode===1&&config.spacing===1&&config.past===1&&config.weather===0")
+        page.click('#openSettings')
+        assert page.input_value('#lowStart')=='19:00' and page.input_value('#lowEnd')=='07:30'
+        assert page.evaluate("JSON.parse(localStorage.getItem(storageKey)).lowHours.start==='19:00'")
+        page.click('#cancel')
+        assert not errors,errors
+        ctx.close()
+        print('PASS five calendars, paired times, six themes, short names and saved plans')
     if part in ('all', 'checkins'):
         ctx = browser.new_context(viewport={'width': 844, 'height': 390})
         page = ctx.new_page()
@@ -99,7 +331,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
           call=async()=>({url:'#changed'})
           return start()
         }""")
-        assert page.evaluate('!localStorage.getItem(checkinKey) && !checkin')
+        assert page.evaluate('localStorage.getItem(checkinKey) && checkin && config.id==="one"')
         assert not errors, errors
         print('PASS check-ins, session reset, offline check, staged update and reload')
     if part in ('all', 'layouts', 'view'):
@@ -179,7 +411,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         display([[0, 24, True, 'Bin day', ''], [8, 9, False, 'Breakfast', ''], [10, 11, False, 'Carer', ''],
                  [12, 13, False, 'Dentist', ''], [14, 15, False, 'Lunch', '']])
         order = page.locator('article section div').all_text_contents()
-        assert order == ['Bin day', 'Carer', 'Dentist', 'Lunch', 'Breakfast'], order
+        assert order == ['Carer', 'Dentist', 'Lunch', 'Bin day', 'Breakfast'], order
         display([[0, 24, True, 'Day %d' % n, ''] for n in range(5)] +
                 [[10, 11, False, 'Carer', ''], [12, 13, False, 'Dentist', ''], [18, 19, False, 'Dinner', '']])
         order = page.locator('article section div').all_text_contents()
@@ -226,7 +458,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         for start, kind in ((10, 'current'), (10.6, 'near')):
             for size in (1, 3):
                 display([[start, 11, False, 'Carer', 'Note'], [start, 11.5, False, 'Dentist', '']], size=size)
-                gap = page.evaluate("k=>{const [a,b]=[...document.querySelectorAll('.'+k)].map(n=>n.getBoundingClientRect());return b.top-a.bottom}", kind)
+                gap = page.evaluate("k=>{const [a,b]=[...document.querySelectorAll('.'+k)].map(n=>n.getBoundingClientRect());return Math.max(b.top-a.bottom,b.left-a.right)}", kind)
                 assert gap >= 8, (kind, size, gap)
         # Scrolling is off unless chosen, reaches the last appointment, and goes back to the top by itself.
         display([[n, n + .5, False, 'Item %d' % n, ''] for n in range(11, 23)], size=2)
@@ -245,7 +477,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.evaluate("el('scroll').selectedIndex") == 1
         assert page.locator('#swatches button').count() == page.evaluate("el('theme').length") == 6
         assert page.evaluate("new Set([...document.querySelectorAll('.mini')].map(m=>getComputedStyle(m).backgroundColor+getComputedStyle(m.querySelector('.mini-now')).backgroundColor)).size") == 6
-        # Settings can be enlarged; the display never can. Save is always in view, and weather asks for nothing until wanted.
+        # Settings and the display both support zoom. Save is always in view, and weather asks for nothing until wanted.
         assert 'user-scalable' not in page.get_attribute('meta[name=viewport]', 'content')
         for width, height in ((1024, 768), (390, 844), (844, 390), (320, 568)):
             page.set_viewport_size({'width': width, 'height': height})
@@ -254,7 +486,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.locator('#place').is_hidden()
         page.click('#cancel')
         page.wait_for_timeout(100)
-        assert 'user-scalable=no' in page.get_attribute('meta[name=viewport]', 'content')
+        assert 'user-scalable=no' not in page.get_attribute('meta[name=viewport]', 'content')
         for _ in range(5):
             page.keyboard.press('s')
         assert page.locator('#prefs').is_visible()
@@ -547,10 +779,21 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
             return {from:t-86400000,until:t+14*86400000,read:now,rows:[[t+3600000,t+7200000,false,'Lunch','Wait inside']]}
           }
           await sync()
+          const evening=Date.UTC(2026,0,1,19),morning=Date.UTC(2026,0,2,6)
+          config.lowHours={start:'19:00',end:'06:00'}
+          assert(cadence(evening-1)===120000&&cadence(evening)===900000,'start boundary')
+          assert(cadence(morning-1)===900000&&cadence(morning)===120000,'end boundary')
+          config.lowHours={start:'23:00',end:'08:00'}
+          assert(cadence(evening)===120000,'later schedule')
+          config.lowHours={start:'10:00',end:'13:00'}
+          assert(cadence(t+2700000)===900000&&cadence(evening)===120000,'same-day low use beats boost')
+          config.lowHours={start:'08:00',end:'08:00'}
+          assert(cadence(morning)===120000&&!lowUseAt(evening),'disabled')
+          delete config.lowHours
           assert(cadence(t)===120000&&cadence(t+2700000)===30000,'day/near')
           assert(cadence(t+43200000)===900000,'night')
           checkin='test'
-          assert(cadence(t+43200000)===300000,'monitored night')
+          assert(cadence(t+43200000)===900000,'check-ins do not force calendar reads')
           checkin=''
           now+=119999;await poll();assert(calls===1,'too early')
           now++;await poll();assert(calls===2,'due')
@@ -617,6 +860,27 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
             samples.append((calls,metrics['Nodes'],metrics['JSHeapUsedSize']))
         assert len(samples)>=2
         assert samples[-1][1]<samples[1][1]+100 and samples[-1][2]<samples[1][2]+2000000, samples
+        totals=tab.evaluate('''async()=>{
+          clearTimeout(pollTimer)
+          const real=Date.now,initial=Date.UTC(2026,0,1)
+          let now=initial,counts=[0,0,0,0,0]
+          Date.now=()=>now
+          config={id:'long',names:['A','B','C','D','E']}
+          call=async(action,id,payload)=>{
+            const checked=payload.slots||[0,1,2,3,4]
+            for(const i of checked)counts[i]++
+            return {checked,read:now,from:initial-86400000,until:initial+14*86400000,rows:[]}
+          }
+          failures=0
+          for(let i=0;i<1440;i++){await poll();now+=60000}
+          const defaults=counts.slice()
+          config.refresh={day:15,night:60,boost:false,rates:[1440,0,0,0,0]}
+          counts.fill(0)
+          for(let i=0;i<1440;i++){await poll();now+=60000}
+          clearTimeout(pollTimer);Date.now=real
+          return [defaults,counts]
+        }''')
+        assert totals==[[69]*5,[1,69,69,69,69]],totals
         assert not errors,errors
         print('PASS fallback, retry, recovery, simulated days (calls, nodes, heap bytes)',samples)
         test.close()

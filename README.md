@@ -1,6 +1,6 @@
 # Today
 
-Turn a spare tablet or phone into a large clock and daily planner. Family members edit a shared Google Calendar from their own devices. The person looking at Today can see what’s happening without touching the screen.
+Turn a spare tablet or phone into a large clock and daily planner. Today is for anyone who finds it hard to remember appointments or read a busy schedule, including people with dyslexia or dementia. Family members can edit shared calendars from their own devices. The person looking at Today can see what’s happening without touching the screen.
 
 **[Open Today](https://today.marczewski.me.uk/)** · [About Today](https://today.marczewski.me.uk/about.html) · [Hosting guide](START-HERE.md)
 
@@ -10,16 +10,24 @@ Turn a spare tablet or phone into a large clock and daily planner. Family member
 
 *Both examples show the same fictional appointments.*
 
+## Combining calendars
+
+Each calendar gets a colour in selection order. All six themes have their own five colours. With more than one calendar, each appointment shows a name by default. Choose **Appointments → Calendar names on appointments → Hide names and colours** to remove the badges. Setup and sync warnings still identify each calendar. Under **Advanced settings → Calendar and app**, use short, familiar names such as Home, Work or School. These labels stay on this device. A single calendar keeps the simpler display without labels.
+
+Timed appointments with the same start time appear two across where space allows. Narrow screens stack them. Appointments keep their individual end times and notes. Copies of the same invitation at the same time share one row with all their calendar labels. Unrelated appointments stay separate. If one calendar fails, its saved plans stay visible with a warning while the others refresh. Open settings to see when each calendar last updated.
+
 ## Set up a display
 
-1. Choose a calendar containing only what you want visible. If a family member manages it, give the tablet’s Google account permission to see event details and make sure the calendar appears in its list.
+1. Choose up to five calendars from one or more Google accounts. Include only what you want visible. If a family member manages a calendar, ask them to share it with your display account, or let them sign in separately on the device.
 2. Open [Today](https://today.marczewski.me.uk/) on a trusted device. For full screen, add it to the Home Screen and launch it there before signing in.
-3. Select **Connect Google Calendar**, allow both read-only permissions, choose the calendar and press **Show this calendar**.
+3. Select **Connect Google Calendar**, allow both read-only permissions, tick the calendars you want and press **Show plans**. To include another sign-in, choose **Save and add another account** first. Previously selected calendars remain ticked. The limit is five calendars in total.
 4. Keep the device plugged in, leave Today open and [check the screen lock settings](START-HERE.md#4-prepare-the-tablet). Restart the device once to check whether you need to reopen Today.
 
-**Tap the clock five times quickly** to open settings, or press **S** five times on a keyboard. Press **Save** to keep changes. Settings close after three minutes of inactivity.
+**Hold the clock for a moment** or tap it five times to open settings. With a keyboard, focus the clock and press Enter or press **S** five times. You can also enable a visible Settings button. Press **Save** to keep changes. Settings close after three minutes of inactivity.
 
 ## Make the display easy to read
+
+**Quick setup** offers three editable starting points. Simple shows current and next appointments in extra-large text with weather off. Everyday shows today and hides finished events. Family crosses them out and allows a tomorrow preview. Everyday and Family enable compact weather. Choose a place or switch weather off before saving. You can pinch to zoom and choose extra reading space in any preset.
 
 | Setting | What it does |
 | --- | --- |
@@ -31,7 +39,7 @@ Turn a spare tablet or phone into a large clock and daily planner. Family member
 | Text, colours and night mode | Pick a maximum text size and one of six colour schemes. Night dimming runs from 9pm to 6am when enabled. |
 | Scrolling | Off by default. If enabled, the list returns to the top after a minute. |
 
-The current appointment has a solid background. Notes expand into available space. On busy days Today prioritises current and next appointments and indicates how many more are below. Three or more all-day events can share a row or take turns.
+The current appointment has a solid background. Notes expand into available space. On busy days Today prioritises current and next appointments and indicates how many more are below. With three or more entries today, the clock gives a little space to the list. Timed appointments come first. Multiple all-day events share one heading and can take turns if space runs out. On crowded screens, all-day reminders move ahead of distant plans, after appointments starting within an hour of the next start time. This does not change when the Soon highlight appears.
 
 **For whoever manages the calendar:** put the most important instruction first in the event description. Today displays the event title, location and notes, but long text may be shortened. Use the appointment time for the action the person needs to take. For example, if a taxi arrives at 10:40 for an 11:00 appointment, a 10:40 event titled *Taxi to physiotherapy* makes the pickup time clear.
 
@@ -42,20 +50,22 @@ The current appointment has a solid background. Notes expand into available spac
 - **Who to ask** can show a name, phone number, short note and optional photo. The photo stays in the browser. Replace or remove it manually if it changes.
 - **Weather** is optional. Choose a town and temperature unit. A digital display uses your preferred weather position where space allows. An analogue display puts weather beside the dial on upright tablets when it fits, otherwise beside **Today’s plans**. Switching back to digital restores the saved position.
 - **Clothing suggestions** appear from 7am until 7pm local time when enabled, relevant to the forecast and there is room. The compact weather beside **Today’s plans** never includes clothing advice. To see it in landscape, choose **Digital** and **Under the date**.
-- **Calendar and app** lets you change calendar, switch Google accounts or sign out. Switching clears saved plans and the display’s check-in link, then requires fresh consent.
+- **Google calendars** at the top of Settings lets you add an account or edit calendars. Sign in to the account you want to edit and untick unwanted calendars. **Advanced settings → Calendar and app** lets you replace all calendars or sign out. The old plans stay saved during sign-in. Select **Keep previous plans** to cancel a change. After a successful change, set up the monitoring link again. When handing the device to someone else, use Sign out and clear this display first. Adding an account to the same display keeps existing contact and display settings.
 
 ## Connection and offline use
 
 Open settings to see the last successful sync, offline coverage and wake lock status. **Check calendar now** requests a fresh copy immediately.
 
-| While Today is visible | Calendar checks |
-| --- | --- |
-| Opening, returning or reconnecting | Immediately |
-| 6am to 9pm | Every two minutes |
-| 9pm to 6am | Every 15 minutes, or five with monitoring enabled |
-| Within 15 minutes of a saved timed appointment | Every 30 seconds, including overnight |
+Open **Settings → Calendar refresh**. Set normal and low-use intervals. Low-use hours default to 9 pm until 6 am. Choose a different local start and end on each display. For example, choose 19:00 to 06:00 on one tablet and 23:00 to 08:00 on another. Matching times turn low-use hours off. This affects calendar checks only. The clock, saved plans and night dimming keep working as before. A fixed interval for an individual calendar overrides both and skips faster checks. For example, use five minutes for care appointments and 24 hours for birthdays.
 
-The clock uses the device’s local time. After a successful sync, about two weeks of plans are available offline. Changes made elsewhere arrive after a successful connection. If five minutes pass without a successful daytime sync, Today shows when plans were last refreshed. Overnight it allows for the longer interval. Failed requests retry with increasing delays up to 15 minutes. If Google ends access, open settings and select **Reconnect Google Calendar**.
+| Default | Normal | Low use | Faster checks before appointments |
+| --- | --- | --- | --- |
+| One calendar | 2 minutes | 15 minutes | On |
+| Two to five calendars | 15 minutes | 60 minutes | Off |
+
+During normal hours with faster checks enabled, only a calendar with a timed event in the next 15 minutes is checked every 30 seconds. Each display estimates its own baseline daily event requests. Five calendars at the multiple-calendar defaults use about 345 reads a day. The estimate excludes additional result pages, sign-in, manual checks, retries and faster checks. It is not a project quota or a hard cap.
+
+The clock, highlights and the transition to a new day run locally. Each calendar keeps about two weeks of saved plans after a successful sync. Changes made in Google appear at the next successful check. Returning to Today checks only calendars that are due. Failed updates show a warning and retry. Use **Check calendar now** to refresh everything immediately.
 
 ### An email if the display stops
 
@@ -65,11 +75,11 @@ Healthchecks.io can email a family member if an individual display stops reporti
 2. Add the email address to notify there.
 3. Copy the check's ping link into Today's settings and choose **Save and test link**.
 
-Automatic check-ins run about every five minutes after a successful calendar sync. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. The manual test sends a real ping immediately. These checks cannot detect a faulty physical screen.
+Automatic check-ins run about every five minutes while saved plans are current for the chosen schedule. They do not trigger extra Google requests. Changes to Google access can only be detected at the next calendar check. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. Automatic pings pause if a selected calendar fails or a current or next title or time does not fit. The manual test sends a real ping immediately and resets the alert timer. It tests delivery only. These checks cannot detect a faulty physical screen.
 
 If the page closes, the device goes offline or Google Calendar stops syncing, check-ins stop. Healthchecks.io emails you once the check is overdue and the grace period has passed.
 
-The link belongs to this browser and calendar session. Switching accounts or calendars, signing out or resetting a mismatched session clears it. Pause the check in Healthchecks.io if you no longer want alerts.
+The link belongs to this browser and calendar session. Completing a new calendar selection or signing out clears it. Pause the check in Healthchecks.io if you no longer want alerts.
 
 ## Privacy
 
@@ -117,7 +127,7 @@ Put your `google-client.json` in `today-private/` on the server. **Never commit 
 
 ### Local tests
 
-For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. Run `python tests/public-pages.py` to check unauthenticated access and privacy links. The browser suite uses a temporary site and intercepts Google Calendar, Healthchecks and Open-Meteo traffic.
+For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. Run `python tests/calendar-api.py` with PHP available for local OAuth and calendar checks using synthetic data. Run `python tests/check-deployment.py` for a read-only check of the hosted shell and PHP startup. Run `python tests/public-pages.py` to check unauthenticated access and privacy links. The browser suite uses a temporary site and intercepts Google Calendar, Healthchecks and Open-Meteo traffic.
 
 ## Author
 

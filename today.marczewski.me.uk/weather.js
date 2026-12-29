@@ -175,7 +175,7 @@ async function findPlace(){
   if(el('place').value.trim()!==typed){el('placeStatus').textContent='';return}
   showPlaces(found)
   el('placeStatus').textContent=found.length?'Choose the right place, then save.':'No match. Try the nearest town.'
- }catch{el('placeStatus').textContent='Cannot search. Check your internet connection and retry.'}
+ }catch{el('placeStatus').textContent='Place search is unavailable. Try again later.'}
  finally{el('placeFind').disabled=false}
 }
 // The place to save, or false if one is still needed.
