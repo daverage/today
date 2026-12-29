@@ -13,8 +13,11 @@ function reconnect():void{
     stop(401,'Reconnect Google Calendar in settings.');
 }
 function google(string $url,array $options): array {
+    global $sourceDeadline;
+    $remaining=isset($sourceDeadline)?(int)(1000*($sourceDeadline-microtime(true))):12000;
+    if($remaining<1)throw new RuntimeException('Calendar timeout');
     $curl=curl_init($url);
-    curl_setopt_array($curl,$options+[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>12]);
+    curl_setopt_array($curl,$options+[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT_MS=>min(12000,$remaining)]);
     $raw=curl_exec($curl);
     $code=curl_getinfo($curl,CURLINFO_RESPONSE_CODE);
     if($code!==200)throw new RuntimeException('Google request failed', $code);
@@ -51,34 +54,49 @@ function selection(array $input):array{
     }
     return [$ids,$names];
 }
-function snapshot(array $selection): array {
+function snapshot(array $selection,bool $partial=false): array {
+    global $sourceDeadline;
     $start=new DateTimeImmutable('today',new DateTimeZone('UTC'));
     $from=$start->modify('-1 day'); $until=$start->modify('+16 days');
     $args=['singleEvents'=>'true','orderBy'=>'startTime','maxResults'=>2500,
         'timeMin'=>$from->format(DATE_ATOM),'timeMax'=>$until->format(DATE_ATOM),
-        'fields'=>'nextPageToken,items(status,summary,location,description,start,end,attendees(self,responseStatus))'];
-    $rows=[];
-    // Finish every page of every calendar before replacing the offline copy.
+        'fields'=>'nextPageToken,items(iCalUID,originalStartTime,status,summary,location,description,start,end,attendees(self,responseStatus))'];
+    $rows=[];$failed=[];
+    // Each source has its own time budget and commits only after its final page.
     foreach($selection as $slot=>$calendar){
-        $url='https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($calendar).'/events?';
-        unset($args['pageToken']);
-        do {
-            $page=readGoogle($url.http_build_query($args));
-            if(!is_array($page['items']??null))throw new RuntimeException();
-            foreach($page['items'] as $event){
-                if(($event['status']??'')==='cancelled'||declined($event))continue;
-                $all=isset($event['start']['date']);$field=$all?'date':'dateTime';
-                $times=[];
-                foreach(['start','end'] as $part){
-                    if(empty($event[$part][$field]))throw new RuntimeException();
-                    $times[]=(new DateTimeImmutable($event[$part][$field],new DateTimeZone('UTC')))->getTimestamp()*1000;
+        $batch=[];
+        $sourceDeadline=microtime(true)+min(12,22/count($selection));
+        try{
+            $url='https://www.googleapis.com/calendar/v3/calendars/'.rawurlencode($calendar).'/events?';
+            unset($args['pageToken']);
+            do {
+                $page=readGoogle($url.http_build_query($args));
+                if(!is_array($page['items']??null)||microtime(true)>$sourceDeadline)throw new RuntimeException();
+                foreach($page['items'] as $event){
+                    if(($event['status']??'')==='cancelled'||declined($event))continue;
+                    $all=isset($event['start']['date']);$field=$all?'date':'dateTime';
+                    $times=[];
+                    foreach(['start','end'] as $part){
+                        if(empty($event[$part][$field]))throw new RuntimeException();
+                        $times[]=(new DateTimeImmutable($event[$part][$field],new DateTimeZone('UTC')))->getTimestamp()*1000;
+                    }
+                    if($times[1]<$times[0]||!is_string($event['summary']??''))throw new RuntimeException();
+                    $uid=$event['iCalUID']??'';
+                    $origin=$event['originalStartTime']??[];
+                    $occurrence=$origin['dateTime']??$origin['date']??'';
+                    $identity=$uid===''?'':hash_hmac('sha256',json_encode([$uid,$occurrence],JSON_THROW_ON_ERROR),$GLOBALS['key']);
+                    $batch[]=[$times[0],$times[1],$all,$event['summary']??'Appointment',note($event),$slot,$identity];
                 }
-                $rows[]=[$times[0],$times[1],$all,$event['summary']??'Appointment',note($event),$slot];
-            }
-            $args['pageToken']=$page['nextPageToken']??'';
-        }while($args['pageToken']!=='');
+                $args['pageToken']=$page['nextPageToken']??'';
+            }while($args['pageToken']!=='');
+            foreach($batch as $row)$rows[]=$row;
+        }catch(Throwable $e){
+            if(!$partial)throw $e;
+            $failed[]=$slot;
+        }finally{$sourceDeadline=null;}
     }
-    return ['rows'=>$rows,'from'=>$from->getTimestamp()*1000,'until'=>$until->getTimestamp()*1000,'read'=>time()*1000];
+    if(count($failed)===count($selection))throw new RuntimeException('No calendars available');
+    return ['failed'=>$failed,'rows'=>$rows,'from'=>$from->getTimestamp()*1000,'until'=>$until->getTimestamp()*1000,'read'=>time()*1000];
 }
 const HOME='https://today.marczewski.me.uk';
 const CALLBACK=HOME.'/callback.php';
@@ -91,7 +109,7 @@ function drop(string $k):void{
     setcookie(cookieName($k),'',['path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax','expires'=>1]);
     unset($_COOKIE[cookieName($k)]);
 }
-function clearLogin():void{foreach(['flow','auth','access'] as $k)drop($k);}
+function clearLogin():void{foreach(['flow','pending','auth','access'] as $k)drop($k);}
 function put(string $k,array $v,int $life):void{
     global $key;
     $expires=time()+$life;
@@ -129,7 +147,7 @@ function readGoogle(string $url):array{
                 throw $e;
             }
             if(isset($fresh['refresh_token']))$session['refresh']=$fresh['refresh_token'];
-            put('auth',$session,isset($session['calendar'])?180*86400:900);
+            put($GLOBALS['sessionCookie'],$session,$GLOBALS['sessionCookie']==='pending'?900:180*86400);
             access($fresh,$session['id']);$a=get('access');
         }
         try{return google($url,[CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$a['token']]]);}
@@ -170,40 +188,68 @@ try{
         if(empty($tokens['refresh_token'])||array_diff(explode(' ',PERMS),explode(' ',$tokens['scope']??'')))go('/#permissions');
         $session=['id'=>enc(random_bytes(20)),'refresh'=>$tokens['refresh_token']];
         access($tokens,$session['id']);
-        put('auth',$session,900);
+        put('pending',$session,900);
         go('/#choose');
     }
     // Left over from the email alerts that earlier versions kept on the server.
     if(isset($_COOKIE[cookieName('alert')]))drop('alert');
     if($action==='start'){
         $verifier=enc(random_bytes(48));$state=enc(random_bytes(32));
-        clearLogin();put('flow',compact('state','verifier'),600);
+        drop('pending');put('flow',compact('state','verifier'),600);
         reply(['url'=>'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query([
           'response_type'=>'code','client_id'=>$client['client_id'],'redirect_uri'=>CALLBACK,
           'scope'=>PERMS,'access_type'=>'offline','prompt'=>'select_account consent','state'=>$state,
           'code_challenge'=>enc(hash('sha256',$verifier,true)),'code_challenge_method'=>'S256'])]);
     }
     if($action==='logout'){clearLogin();reply(['ok'=>true]);}
-    $session=get('auth');
+    $display=$_SERVER['HTTP_X_DISPLAY']??'';
+    $pending=get('pending');
+    $active=get('auth');
+    $sessionCookie='auth';
+    if($action==='cancel'){
+        if(isset($pending['id'])&&hash_equals($pending['id'],$display))drop('pending');
+        reply(['ok'=>true]);
+    }
+    if($action==='list'||$action==='choose'){
+        $sessionCookie='pending';
+    }elseif($action==='sync'&&isset($pending['calendar'])&&hash_equals($pending['id'],$display)){
+        // A matching sync acknowledges that the browser saved the replacement.
+        put('auth',$pending,180*86400);
+        drop('pending');
+        $active=$pending;
+    }
+    $session=$sessionCookie==='pending'?$pending:$active;
     if(!$session){
         if($action==='sync')reconnect();
         stop(401,'Connect your Google Calendar again.');
     }
     if($action==='list' && !isset($session['calendar'])){
-        reply(['id'=>$session['id'],'items'=>calendars()]);
+        $items=calendars();
+        foreach($items as $item)if($item['primary']){
+            $session['owner']=hash_hmac('sha256',$item['id'],$key);
+            put('pending',$session,900);
+            break;
+        }
+        reply(['id'=>$session['id'],'items'=>$items]);
     }
     if(!hash_equals($session['id'],$_SERVER['HTTP_X_DISPLAY']??''))stop(409,'This display has changed.');
-    if($action==='choose'&&!isset($session['calendar'])){
+    if($action==='choose'){
         $input=json_decode(file_get_contents('php://input'),true);
+        if(isset($session['calendar'])&&($input['calendars']??[])!==$session['calendar'])
+            stop(400,'Please sign in again to change the selection.');
         $choice=is_array($input)?selection($input):[];
         if(!$choice)stop(400,'Choose one to five different calendars from this account.');
         [$ids,$names]=$choice;
         $data=snapshot($ids);
+        $unchanged=isset($active['calendar'])&&(array)$active['calendar']===$ids;
         $session['calendar']=$ids;
-        put('auth',$session,180*86400);
-        reply($data+['name'=>$names[0],'names'=>$names]);
+        $same=isset($active['owner'],$session['owner'])&&hash_equals($active['owner'],$session['owner']);
+        $staged=!empty($input['stage']);
+        put($staged?'pending':'auth',$session,$staged?900:180*86400);
+        if(!$staged)drop('pending');
+        reply($data+['sameOwner'=>$same,'sameSelection'=>$same&&$unchanged,'name'=>$names[0],'names'=>$names]);
     }
-    if($action==='sync'&&isset($session['calendar']))reply(snapshot((array)$session['calendar']));
+    if($action==='sync'&&isset($session['calendar']))reply(snapshot((array)$session['calendar'],($_SERVER['HTTP_X_PARTIAL']??'')==='1'));
     stop(400,'Please choose a calendar again.');
 }catch(Throwable $e){
     if($callback)go('/#failed');

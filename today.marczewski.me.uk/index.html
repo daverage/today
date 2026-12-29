@@ -45,6 +45,7 @@
 <div id="calendars"></div></fieldset>
 <div id="chosenCount" role="status"></div>
 <button id="selectCalendar" disabled>Show plans</button></div>
+<button id="backToPlans" hidden>Keep previous plans</button>
 <button id="connect">Connect Google Calendar</button>
 <div id="notice" role="status"></div>
 <p><a href="about.html">About Today</a> · <a href="https://today.marczewski.me.uk/privacy.html">Privacy policy</a> · <a href="https://today.marczewski.me.uk/terms.html">Terms of use</a></p>
@@ -83,12 +84,12 @@
 <h3 aria-level="2">Set it up once</h3>
 <p>Your sign-in renews itself while the display is in use, so you shouldn’t have to keep logging in.</p>
 <p>You would need to connect again if you sign out, clear the browser’s data, remove Today’s access in your Google account, leave it unused for about six months, or if Google or your organisation ends the access.</p>
-<p>Once connected, tap the time five times quickly to open settings or sign out. With a keyboard, press S five times quickly.</p>
+<p>Once connected, hold the clock briefly or tap it five times to open settings. You can also enable a visible Settings button. With a keyboard, press S five times quickly.</p>
 </div>
 <a href="privacy.html">Privacy policy</a> · <a href="https://today.marczewski.me.uk/terms.html">Terms of use</a> · <a href="about.html">About Today</a>
 </div></div>
 <div id="side">
-<header><div id="clock">
+<header><div id="clock" tabindex="0" aria-label="Clock. Hold for settings or press Enter.">
 <svg id="dial" viewBox="-120 -120 240 240" role="img" aria-hidden="true">
 <circle r="118" fill="var(--dial-paper)" stroke="currentColor" stroke-width="3"/>
 <g id="markers"></g>
@@ -104,6 +105,7 @@
 </div>
 <div id="plans">
 <h1><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><rect x="3" y="6" width="26" height="23" rx="4"/><path d="M10 3v6M22 3v6M3 13h26M11 21l3.5 3.5 7-7"/></svg>Today’s plans</h1>
+<button id="openSettings" hidden>Settings</button>
 <div id="stale" role="status" hidden></div>
 <main></main>
 <div id="more" hidden></div>
@@ -116,11 +118,15 @@
 <p id="localStatus"></p><p id="health"></p>
 <button type="button" id="retry">Check calendar now</button>
 <button type="button" id="reconnect" hidden>Reconnect Google Calendar</button></div>
+<label>Quick setup<select id="preset"><option>Keep my settings</option><option>Simple · large, now and next</option><option>Everyday · today and weather</option><option>Family · today and tomorrow</option></select></label>
+<p>Adjust any option before saving. Weather needs a town. Hold the clock to return here.</p>
+<label class="auto"><input id="settingsButton" type="checkbox">Show a Settings button</label>
 <div id="groups">
 <fieldset><legend>Appointments</legend>
 <label>Plans to show<select id="focusMode"><option>All of today</option><option>Now and next only</option></select></label>
 <p id="focusHelp" hidden>Shows current and next appointments. All-day plans stay visible when there are no timed appointments left. Finished appointments and tomorrow are hidden.</p>
 <label id="previewLabel">When today’s appointments end<select id="previewDay"><option>Stay on today</option><option>Show tomorrow below today</option></select></label>
+<label>Reading space<select id="spacing"><option>Standard</option><option>Extra letter and line spacing</option></select></label>
 <label>Text size<select id="size"><option>Compact</option><option selected>Standard</option><option>Large</option><option>Extra large</option></select></label>
 <label>Mark the next one as Soon<select id="soon"><option>Off</option><option>5 minutes before</option><option>10 minutes before</option><option>15 minutes before</option><option>30 minutes before</option><option>1 hour before</option></select></label>
 <label id="pastLabel">Finished appointments<select id="past"><option>Hide when space is tight</option><option>Always hide</option><option>Always show, crossed out</option></select></label>
@@ -159,6 +165,7 @@
 <p id="placeStatus" role="status"></p>
 <label>Temperature<select id="unit"><option>Celsius</option><option>Fahrenheit</option></select></label>
 <label>Detail<select id="words"><option>Include description</option><option>Icon and temperature only</option></select></label>
+<p>Clothing tips appear from 7 am to 7 pm when useful and space allows. The compact heading shows weather only.</p>
 <label>Clothing suggestions<select id="clothing"><option>Off</option><option>On</option></select></label>
 </div>
 <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com<span class="sr"> (opens in a new tab)</span></a>
@@ -167,7 +174,7 @@
 <p>Create a separate check for this display. Set a 10-minute period, choose the grace time and add your email there. Paste its unique ping link below. Changing calendars or accounts clears the link.</p>
 <a class="hc" href="https://healthchecks.io/" target="_blank" rel="noopener noreferrer">Open Healthchecks.io <span aria-hidden="true">↗</span><span class="sr">(opens in a new tab)</span></a>
 <label>Check-in link<input type="url" id="checkin" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://hc-ping.com/…" aria-describedby="checkinStatus"></label>
-<button type="button" id="checkinTest">Save and test link</button>
+<button type="button" id="checkinTest">Save and test link</button><p>A test sends a real ping and resets the alert timer. It only checks delivery.</p>
 <p id="checkinStatus" role="status"></p>
 </fieldset>
 <fieldset><legend>Calendar and app</legend>
@@ -175,7 +182,7 @@
 <div id="current"></div>
 <button type="button" id="switch">Change calendars or Google account</button>
 <button type="button" id="forget">Sign out and clear this display</button>
-<div class="label">App updates · v26</div>
+<div class="label">App updates · v27</div>
 <label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
 <button type="button" id="updateNow" disabled>Check for updates</button>
 <p id="updateStatus" role="status">Connecting to the update service…</p>

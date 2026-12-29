@@ -14,7 +14,7 @@ Turn a spare tablet or phone into a large clock and daily planner. Today is for 
 
 Each calendar gets a colour in selection order. All six themes have their own five colours. With more than one calendar, each appointment also shows a name. Under **Advanced settings → Calendar and app**, use short, familiar names such as Home, Work or School. These labels stay on this device. A single calendar keeps the simpler display without labels.
 
-Timed appointments with the same start time appear two across where space allows. Narrow screens stack them. Appointments keep their individual end times and notes. If one calendar fails to sync, Today keeps the last complete set of plans until all calendars can be read again.
+Timed appointments with the same start time appear two across where space allows. Narrow screens stack them. Appointments keep their individual end times and notes. Copies of the same invitation at the same time share one row with all their calendar labels. Unrelated appointments stay separate. If one calendar fails, its saved plans stay visible with a warning while the others refresh. Open settings to see when each calendar last updated.
 
 ## Set up a display
 
@@ -23,9 +23,11 @@ Timed appointments with the same start time appear two across where space allows
 3. Select **Connect Google Calendar**, allow both read-only permissions, tick the calendars you want and press **Show plans**.
 4. Keep the device plugged in, leave Today open and [check the screen lock settings](START-HERE.md#4-prepare-the-tablet). Restart the device once to check whether you need to reopen Today.
 
-**Tap the clock five times quickly** to open settings, or press **S** five times on a keyboard. Press **Save** to keep changes. Settings close after three minutes of inactivity.
+**Hold the clock for a moment** or tap it five times to open settings. With a keyboard, focus the clock and press Enter or press **S** five times. You can also enable a visible Settings button. Press **Save** to keep changes. Settings close after three minutes of inactivity.
 
 ## Make the display easy to read
+
+**Quick setup** offers three editable starting points. Simple shows current and next appointments in extra-large text with weather off. Everyday shows today and hides finished events. Family crosses them out and allows a tomorrow preview. Everyday and Family enable compact weather. Choose a place or switch weather off before saving. You can pinch to zoom and choose extra reading space in any preset.
 
 | Setting | What it does |
 | --- | --- |
@@ -48,7 +50,7 @@ The current appointment has a solid background. Notes expand into available spac
 - **Who to ask** can show a name, phone number, short note and optional photo. The photo stays in the browser. Replace or remove it manually if it changes.
 - **Weather** is optional. Choose a town and temperature unit. A digital display uses your preferred weather position where space allows. An analogue display puts weather beside the dial on upright tablets when it fits, otherwise beside **Today’s plans**. Switching back to digital restores the saved position.
 - **Clothing suggestions** appear from 7am until 7pm local time when enabled, relevant to the forecast and there is room. The compact weather beside **Today’s plans** never includes clothing advice. To see it in landscape, choose **Digital** and **Under the date**.
-- **Calendar and app** lets you change calendars, switch Google accounts or sign out. Switching clears saved plans and the display’s check-in link, then requires fresh consent.
+- **Calendar and app** lets you change calendars, switch Google accounts or sign out. The old plans stay saved during sign-in. Select **Keep previous plans** to cancel a change. After a successful change, set up the monitoring link again. When Today cannot confirm the same primary account, it also clears the contact, photo, weather and preferences.
 
 ## Connection and offline use
 
@@ -71,11 +73,11 @@ Healthchecks.io can email a family member if an individual display stops reporti
 2. Add the email address to notify there.
 3. Copy the check's ping link into Today's settings and choose **Save and test link**.
 
-Automatic check-ins run about every five minutes after a successful calendar sync. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. The manual test sends a real ping immediately. These checks cannot detect a faulty physical screen.
+Automatic check-ins run about every five minutes after a successful calendar sync. The page must be visible with settings closed, the independent clock must tick, and the displayed date, time and plans area must pass the browser checks. Automatic pings pause if a selected calendar fails or a current or next title or time does not fit. The manual test sends a real ping immediately and resets the alert timer. It tests delivery only. These checks cannot detect a faulty physical screen.
 
 If the page closes, the device goes offline or Google Calendar stops syncing, check-ins stop. Healthchecks.io emails you once the check is overdue and the grace period has passed.
 
-The link belongs to this browser and calendar session. Switching accounts or calendars, signing out or resetting a mismatched session clears it. Pause the check in Healthchecks.io if you no longer want alerts.
+The link belongs to this browser and calendar session. Completing a new calendar selection or signing out clears it. Pause the check in Healthchecks.io if you no longer want alerts.
 
 ## Privacy
 
@@ -123,7 +125,7 @@ Put your `google-client.json` in `today-private/` on the server. **Never commit 
 
 ### Local tests
 
-For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. Run `python tests/public-pages.py` to check unauthenticated access and privacy links. The browser suite uses a temporary site and intercepts Google Calendar, Healthchecks and Open-Meteo traffic.
+For optional local regression tests, install Python Playwright and Chromium and run `python tests/display-checks.py`. Run `python tests/calendar-api.py` with PHP available for local OAuth and calendar checks using synthetic data. Run `python tests/check-deployment.py` for a read-only check of the hosted shell and PHP startup. Run `python tests/public-pages.py` to check unauthenticated access and privacy links. The browser suite uses a temporary site and intercepts Google Calendar, Healthchecks and Open-Meteo traffic.
 
 ## Author
 

@@ -149,9 +149,9 @@ h3.tomorrow{margin:.5em 0 0;padding:.45em 0 .15em;border-top:.16em solid var(--w
 #stale{border-bottom:1px solid var(--line)}
 #more{color:var(--when)}
 /* A touch must never move anything. */
-main,header,#clock,h1,#more,#stale,#contact,#weatherView{touch-action:none}
+main,header,#clock,h1,#more,#stale,#contact,#weatherView{touch-action:pinch-zoom}
 /* Unless scrolling is turned on in settings. The scroll bar is hidden so that it never changes the width. */
-.scrolls main{overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:none}
+.scrolls main{overflow-y:auto;touch-action:pan-y pinch-zoom;overscroll-behavior:contain;scrollbar-width:none}
 .scrolls main::-webkit-scrollbar{display:none}
 body.night::after{content:'';position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.35);pointer-events:none;z-index:5}
 
@@ -186,7 +186,7 @@ dialog button{margin-top:10px}
 dialog a{display:block;margin-top:10px;padding:10px 0;text-align:center;font-size:16px;color:#00554f}
 dialog .hc{font-size:17px;font-weight:bold;background:#e1f3ee;border-radius:9px}
 label.auto{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:5px;font-size:17px;font-weight:400}
-#autoReload{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:#00665e}
+#settingsButton,#autoReload{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:#00665e}
 #current{overflow-wrap:anywhere;margin-top:5px}
 #forget{border-color:#903222;color:#903222}
 /* Save is always in reach. */
@@ -293,3 +293,20 @@ body,[data-theme="0"]{--c1:#00695c;--c2:#25549c;--c3:#803c85;--c4:#934200;--c5:#
 .pair article section>div{font-size:1em;overflow-wrap:anywhere}
 .pair article.past{font-size:.78em}
 .pair article section{flex:none}
+
+#openSettings{align-self:flex-start;width:auto;margin:0 var(--pad) .3em;font-size:18px;color:var(--ink);background:var(--paper)}
+.spaced main{letter-spacing:.045em;word-spacing:.09em;line-height:1.3}
+.spaced .when{width:5.6em}
+article section .source{display:inline-block;margin-right:.36em;vertical-align:middle}
+.group .source{display:block}
+.plansFirst #side>#weatherView{display:none}
+main.dense article.current,main.dense article.next{padding-top:.23em;padding-bottom:.23em;font-size:.94em}
+main.dense article section>div{font-size:1em}
+main.dense article section>p{-webkit-line-clamp:1}
+main.essentials article.current p,main.essentials article.next p{display:none}
+main.essentials article section>div{display:inline;vertical-align:middle}
+main.essentials .source{font-size:.69em;margin-bottom:.1em}
+main.essentials .pair{gap:.42em;padding:.12em 0}
+main.essentials article.current,main.essentials article.next{font-size:.88em}
+main.essentials .when{margin-bottom:.08em}
+main.essentials>article{flex-direction:row;align-items:baseline}

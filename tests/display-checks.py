@@ -90,6 +90,51 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         page.route('**/api.php*',lambda r:r.fulfill(json=data))
         page.evaluate('sync()')
         assert not page.evaluate('error') and page.locator('main article').count()==5
+        # A failed source keeps only its own old rows. Confirmed copies share one title.
+        page.evaluate("""()=>{
+          const n=Date.now(),h=3600000,assert=(ok,hint)=>{if(!ok)throw Error(hint)}
+          const event=(i,key,title)=>[n-5000,n+h,false,title,'',i,key]
+          const base={read:n,from:n-86400000,until:n+14*86400000}
+          saveSnapshot('many',{...base,rows:[event(0,'same','Visit'),event(1,'same','Visit'),event(2,'other','Visit')]})
+          assert(main.querySelectorAll('article').length===2&&main.querySelectorAll('.source').length===3,'occurrence identity')
+          saveSnapshot('many',{...base,read:n+1,failed:[1],rows:[event(0,'new','Changed')]})
+          assert(main.innerText.includes('Changed')&&main.innerText.includes('Visit')&&config.snapshot.rows.length===2,'partial sync')
+          assert(config.snapshot.sources[1].read===n&&config.snapshot.sources[0].read===n+1,'separate ages')
+          assert(!displayHealthy(data)&&!el('stale').hidden,'partial must not ping')
+          const old=config.snapshot
+          try{saveSnapshot('many',{...base,rows:[[1,2,false,{},'bad',0]]})}catch{}
+          assert(config.snapshot===old,'malformed update')
+          localStorage.setItem(contactKey,'{"contactName":"Old"}')
+          const real=Storage.prototype.setItem
+          Storage.prototype.setItem=()=>{throw new DOMException('Full','QuotaExceededError')}
+          try{saveSnapshot('new',{...base,rows:[],names:['New']},true)}catch{}finally{Storage.prototype.setItem=real}
+          assert(config.snapshot===old&&localStorage.getItem(contactKey),'rollback')
+          saveSnapshot('new',{...base,rows:[],names:['New']},true)
+          assert(!localStorage.getItem(contactKey)&&!localStorage.getItem(checkinKey),'reassignment')
+          saveSnapshot('new',{...base,until:n-1,read:n-1000,rows:[]})
+          assert(main.textContent.includes('Calendar unavailable'),'expired cache')
+        }""")
+        for width,height in [(360,640),(844,390),(1024,768),(1280,800),(768,1024)]:
+            page.set_viewport_size(dict(width=width,height=height))
+            page.evaluate("""()=>{
+              const n=Date.now(),names=['Home','Work','Care','School','Family']
+              const rows=names.map((name,i)=>[n-10000,n+3600000,false,'Appointment '+(i+1),'Please bring your letter and ask for Jo at the desk',i])
+              rows[4]=[n+600000,n+1000000,false,'Taxi','',4]
+              storeConfig({id:'new',names,labels:names,snapshot:{from:n-86400000,until:n+14*86400000,read:n,rows}})
+              remeasure();clockStep()
+            }""")
+            assert page.evaluate('priorityVisible()&&displayHealthy(data)'), (width,height,page.inner_text('main'))
+            assert page.evaluate("""()=>{main.querySelector('.next section').style.visibility='hidden';return !displayHealthy(data)}""")
+        page.focus('#clock')
+        page.keyboard.press('Enter')
+        page.select_option('#preset',index=1)
+        page.check('#settingsButton')
+        page.select_option('#spacing',index=1)
+        page.click('#save')
+        assert page.evaluate("config.focusMode===1&&config.spacing===1&&config.past===1&&config.weather===0")
+        page.click('#openSettings')
+        page.click('#cancel')
+        assert not errors,errors
         ctx.close()
         print('PASS five calendars, paired times, six themes, short names and saved plans')
     if part in ('all', 'checkins'):
@@ -161,7 +206,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
           call=async()=>({url:'#changed'})
           return start()
         }""")
-        assert page.evaluate('!localStorage.getItem(checkinKey) && !checkin')
+        assert page.evaluate('localStorage.getItem(checkinKey) && checkin && config.id==="one"')
         assert not errors, errors
         print('PASS check-ins, session reset, offline check, staged update and reload')
     if part in ('all', 'layouts', 'view'):
@@ -307,7 +352,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.evaluate("el('scroll').selectedIndex") == 1
         assert page.locator('#swatches button').count() == page.evaluate("el('theme').length") == 6
         assert page.evaluate("new Set([...document.querySelectorAll('.mini')].map(m=>getComputedStyle(m).backgroundColor+getComputedStyle(m.querySelector('.mini-now')).backgroundColor)).size") == 6
-        # Settings can be enlarged; the display never can. Save is always in view, and weather asks for nothing until wanted.
+        # Settings and the display both support zoom. Save is always in view, and weather asks for nothing until wanted.
         assert 'user-scalable' not in page.get_attribute('meta[name=viewport]', 'content')
         for width, height in ((1024, 768), (390, 844), (844, 390), (320, 568)):
             page.set_viewport_size({'width': width, 'height': height})
@@ -316,7 +361,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         assert page.locator('#place').is_hidden()
         page.click('#cancel')
         page.wait_for_timeout(100)
-        assert 'user-scalable=no' in page.get_attribute('meta[name=viewport]', 'content')
+        assert 'user-scalable=no' not in page.get_attribute('meta[name=viewport]', 'content')
         for _ in range(5):
             page.keyboard.press('s')
         assert page.locator('#prefs').is_visible()
