@@ -1,6 +1,6 @@
 """Optional integration test. Requires Playwright for Python with Chromium.
 Uses a local copy, simulated calendar responses and intercepted check-ins.
-Runs everything, or one independent part: checkins, layouts, view, weather, clock, accounts, multi or reliability.
+Runs everything, or one independent part: busy, checkins, layouts, view, weather, clock, accounts, multi or reliability.
 """
 import datetime
 import functools
@@ -29,7 +29,55 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.getenv('CHROME'), args=['--disable-gpu'])
     errors = []
     part = sys.argv[1] if len(sys.argv) > 1 else 'all'
-    assert part in ('all', 'checkins', 'layouts', 'view', 'weather', 'clock', 'accounts', 'multi', 'reliability'), part
+    assert part in ('all', 'busy', 'checkins', 'layouts', 'view', 'weather', 'clock', 'accounts', 'multi', 'reliability'), part
+    if part in ('all','busy'):
+        page=browser.new_page(service_workers='block',timezone_id='UTC')
+        page.set_default_timeout(4000)
+        page.on('pageerror',lambda e: errors.append(str(e)))
+        page.route('**/api.php*',lambda r:r.fulfill(status=503,json={'error':'Unavailable'}))
+        page.clock.install(time=datetime.datetime(2026,12,29,13,50,tzinfo=datetime.timezone.utc))
+        page.goto(url)
+        page.evaluate("""()=>{
+          const d=Date.UTC(2026,11,29),h=36e5,names=['Calendar 1','Family calendar']
+          const rows=[[0,24,true,'Alex on leave','',1],[0,24,true,'School holiday','',1],
+            [11.5,12,false,'Dentist','',1],[14.75,15.25,false,'Hospital visit','Sam is picking you up at 2:15',0],
+            [14.75,15.5,false,'Check-up at hospital','Lee will pick you up at 2:20pm',1],
+            [15.5,16,false,'Hair appointment','',1]].map(([a,b,...rest])=>[d+a*h,d+b*h,...rest])
+          storeConfig({id:'demo',format:1,theme:4,size:1,past:2,names,labels:names,snapshot:{read:Date.now(),from:d-h,until:d+240*h,rows}})
+        }""")
+        for hidden in [0,1,0]:
+            page.evaluate('settings()')
+            page.select_option('#identity',index=hidden)
+            page.click('#save')
+            if hidden:page.reload()
+            for w,l in [(360,730),(760,325),(1024,768),(768,1024)]:
+                page.set_viewport_size(dict(width=w,height=l))
+                page.wait_for_timeout(250)
+                if os.getenv('SHOTS'):page.screenshot(path='%s/busy%d-%d.png'%(os.environ['SHOTS'],w,hidden))
+                assert page.locator('main .source').count()==(0 if hidden else 6)
+                assert page.locator('main .pair').count()==(0 if w==360 else 1)
+                assert page.evaluate("""()=>{
+                  const rows=[...main.querySelectorAll('article')],limit=main.getBoundingClientRect().bottom
+                  return priorityVisible()&&rows[0].matches('.next')&&rows[1].matches('.next')&&
+                    rows[2].matches('.later')&&rows[2].querySelector('.when').textContent==='15:30'&&
+                    rows[2].getBoundingClientRect().bottom<=limit+1&&rows[3].matches('.group')&&
+                    rows[3].dataset.count==='2'&&main.scrollWidth<=main.clientWidth+1&&
+                    rows.slice(0,2).every(r=>{
+                      const note=r.querySelector('p')
+                      return note.clientHeight>0&&note.scrollHeight<=note.clientHeight+1
+                    })
+                }"""),(w,l,hidden)
+        page.evaluate("""()=>{
+          const d=Date.UTC(2026,11,29),h=36e5
+          storeConfig({...config,past:0,snapshot:{...config.snapshot,
+            rows:config.snapshot.rows.concat(Array.from({length:9},(_,i)=>[d+(17+i/2)*h,d+(17.5+i/2)*h,false,'Later '+i,'',1]))}})
+        }""")
+        assert page.locator('article.past').is_hidden()
+        assert page.evaluate("main.querySelector('.later').compareDocumentPosition(main.querySelector('[data-id=all]'))&4")
+        assert page.evaluate("main.querySelector('[data-id=all]').compareDocumentPosition(main.querySelectorAll('.later')[1])&4")
+        assert not errors,errors
+        print('PASS calendar names, paired notes, nearby starts and all-day reminders')
+        page.close()
     if part in ('all','accounts'):
         ctx=browser.new_context(viewport={'width':375,'height':750},service_workers='block')
         page=ctx.new_page()
@@ -363,7 +411,7 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as p:
         display([[0, 24, True, 'Bin day', ''], [8, 9, False, 'Breakfast', ''], [10, 11, False, 'Carer', ''],
                  [12, 13, False, 'Dentist', ''], [14, 15, False, 'Lunch', '']])
         order = page.locator('article section div').all_text_contents()
-        assert order == ['Bin day', 'Carer', 'Dentist', 'Lunch', 'Breakfast'], order
+        assert order == ['Carer', 'Dentist', 'Lunch', 'Bin day', 'Breakfast'], order
         display([[0, 24, True, 'Day %d' % n, ''] for n in range(5)] +
                 [[10, 11, False, 'Carer', ''], [12, 13, False, 'Dentist', ''], [18, 19, False, 'Dinner', '']])
         order = page.locator('article section div').all_text_contents()

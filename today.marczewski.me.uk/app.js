@@ -3,7 +3,7 @@ const storageKey='today.display.2',contactKey='today.contact.1',dialog=el('prefs
 const contactFields=['contactName','contactPhone','contactMessage']
 let contact={}
 try{contact=JSON.parse(localStorage.getItem(contactKey)||'{}')}catch{}
-const selects=['spacing','clockStyle','format','size','theme','past','night','soon','weather','unit','words','clothing','scroll','focusMode','previewDay']
+const selects=['spacing','clockStyle','format','size','theme','past','night','soon','weather','unit','words','clothing','scroll','focusMode','previewDay','identity']
 const defaults={size:1,soon:3}
 let config={},busy=false,lock=null,error='',offlineReady=false,firstTap=0,taps=0
 try{
@@ -25,6 +25,7 @@ function apply(){
  const simple=config.focusMode===1,preview=!simple&&config.previewDay===1
  if(simple!==focusOnly||preview!==previewTomorrow)nextChange=0
  focusOnly=simple;previewTomorrow=preview
+ hideIdentity=config.identity===1
  calendarLabels=config.labels||[]
  show(config.snapshot||{},!!config.format,config.size??1,config.theme??0,config.past??0,config.night??0,config.soon??defaults.soon)
  allowScroll(config.scroll===1)
@@ -126,6 +127,7 @@ function settings(){
  el('preset').selectedIndex=0
  refreshSettings()
  const names=config.names||[config.name||'Current calendar']
+ el('identityLabel').hidden=names.length<2
  replaceContent(el('selectedList'))
  names.forEach((name,i)=>{
    const row=text(el('selectedList'),'div','')
@@ -136,7 +138,7 @@ function settings(){
  el('accountHelp').textContent=names.length>=5?'Five calendars selected. Choose Add or change calendars to swap one.':'Sign in to edit an account. Other calendars stay ticked unless you remove them.'
  replaceContent(el('current'))
  if(config.names?.length>1){
-  text(el('current'),'p','Short names appear alongside appointments. Colours follow your theme.')
+  text(el('current'),'p','You can hide these names under Appointments. Colours follow your theme.')
   config.names.forEach((name,i)=>{
    const label=text(el('current'),'label','')
    label.append(calendarBadge(name,i))

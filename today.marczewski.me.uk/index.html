@@ -155,6 +155,7 @@
 <fieldset><legend>Appointments</legend>
 <label>Plans to show<select id="focusMode"><option>All of today</option><option>Now and next only</option></select></label>
 <p id="focusHelp" hidden>Shows current and next appointments. All-day plans stay visible when there are no timed appointments left. Finished appointments and tomorrow are hidden.</p>
+<label id="identityLabel">Calendar names on appointments<select id="identity"><option>Show names and colours</option><option>Hide names and colours</option></select></label>
 <label id="previewLabel">When today’s appointments end<select id="previewDay"><option>Stay on today</option><option>Show tomorrow below today</option></select></label>
 <label>Reading space<select id="spacing"><option>Standard</option><option>Extra letter and line spacing</option></select></label>
 <label>Text size<select id="size"><option>Compact</option><option selected>Standard</option><option>Large</option><option>Extra large</option></select></label>
@@ -212,7 +213,7 @@
 <div id="current"></div>
 <button type="button" id="switch">Replace all calendars</button>
 <button type="button" id="forget">Sign out and clear this display</button>
-<div class="label">App updates · v29</div>
+<div class="label">App updates · v30</div>
 <label class="auto"><input type="checkbox" id="autoReload">Reload automatically after updates</label>
 <button type="button" id="updateNow" disabled>Check for updates</button>
 <p id="updateStatus" role="status">Connecting to the update service…</p>

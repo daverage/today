@@ -12,7 +12,7 @@ Turn a spare tablet or phone into a large clock and daily planner. Today is for 
 
 ## Combining calendars
 
-Each calendar gets a colour in selection order. All six themes have their own five colours. With more than one calendar, each appointment also shows a name. Under **Advanced settings → Calendar and app**, use short, familiar names such as Home, Work or School. These labels stay on this device. A single calendar keeps the simpler display without labels.
+Each calendar gets a colour in selection order. All six themes have their own five colours. With more than one calendar, each appointment shows a name by default. Choose **Appointments → Calendar names on appointments → Hide names and colours** to remove the badges. Setup and sync warnings still identify each calendar. Under **Advanced settings → Calendar and app**, use short, familiar names such as Home, Work or School. These labels stay on this device. A single calendar keeps the simpler display without labels.
 
 Timed appointments with the same start time appear two across where space allows. Narrow screens stack them. Appointments keep their individual end times and notes. Copies of the same invitation at the same time share one row with all their calendar labels. Unrelated appointments stay separate. If one calendar fails, its saved plans stay visible with a warning while the others refresh. Open settings to see when each calendar last updated.
 
@@ -39,7 +39,7 @@ Timed appointments with the same start time appear two across where space allows
 | Text, colours and night mode | Pick a maximum text size and one of six colour schemes. Night dimming runs from 9pm to 6am when enabled. |
 | Scrolling | Off by default. If enabled, the list returns to the top after a minute. |
 
-The current appointment has a solid background. Notes expand into available space. On busy days Today prioritises current and next appointments and indicates how many more are below. Three or more all-day events can share a row or take turns.
+The current appointment has a solid background. Notes expand into available space. On busy days Today prioritises current and next appointments and indicates how many more are below. With three or more entries today, the clock gives a little space to the list. Timed appointments come first. Multiple all-day events share one heading and can take turns if space runs out. On crowded screens, all-day reminders move ahead of distant plans, after appointments starting within an hour of the next start time. This does not change when the Soon highlight appears.
 
 **For whoever manages the calendar:** put the most important instruction first in the event description. Today displays the event title, location and notes, but long text may be shortened. Use the appointment time for the action the person needs to take. For example, if a taxi arrives at 10:40 for an 11:00 appointment, a 10:40 event titled *Taxi to physiotherapy* makes the pickup time clear.
 

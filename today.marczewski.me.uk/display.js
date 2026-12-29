@@ -25,7 +25,7 @@ function tick(now=new Date(),independent=false){
  previous=+now
  if(independent){clockAt=+now;clockBeat++}
 }
-let calendarLabels=[]
+let calendarLabels=[],hideIdentity=false
 function calendarBadge(name,slot){
  const badge=document.createElement('span')
  badge.className='source';badge.dataset.slot=slot;badge.textContent=name
@@ -38,7 +38,7 @@ function addRow([a,b,all,title,note,slot=0,uid,slots=[slot]],i,base){
    const before=!all&&t.toDateString()!==base.toDateString()
    text(row,'div',all?'All day':before?'Continues':hour(t)+(use24?'':' '+period(t)),'when')
    const box=text(row,'section','')
-   if(calendarLabels.length>1)for(const source of slots)box.append(calendarBadge(calendarLabels[source],source))
+   if(!hideIdentity&&calendarLabels.length>1)for(const source of slots)box.append(calendarBadge(calendarLabels[source],source))
    text(box,'div',title||'Appointment')
    if(note)text(box,'p',note)
    return row
@@ -51,7 +51,7 @@ function until(end,now){
  if(end<=day(2))return 'until tomorrow'
  return 'until '+fmt(e,end<day(7)?{weekday:'long'}:{day:'numeric',month:'short'})
 }
-// Three or more all-day events share one row, so that they are all seen.
+// Multiple all-day events share one row, so that they are all seen.
 function groupAllDay(rows){
  const group=document.createElement('article');group.className='group'
  group.dataset.id='all';group.dataset.count=rows.length
@@ -76,7 +76,6 @@ function takeTurns(rows){
   const item=text(box,'div','','turn')
   item.append(...row.querySelector('section').cloneNode(true).childNodes)
  }
- main.prepend(turns)
  return turns
 }
 function showTurn(now){
@@ -93,6 +92,7 @@ function fits(node){
 }
 // The chosen size is the largest to use. Step down until what is on now and next can be read in full.
 function layout(now){
+ document.body.classList.toggle('busyDay',today.length>=3)
  document.body.classList.remove('plansFirst')
  const steps=[1.38,1.3,1.24,1.18,1.12,1.06,1,.93,.86].filter(s=>s<=scale)
  const room=steps.map(s=>s>=Math.min(1,scale)?tryScale(s,now):-1)
@@ -155,19 +155,22 @@ function arrange(now,final,allowPairs=true){
    if(near){row.classList.add('near');text(row.querySelector('.when'),'span','Soon','until')}
  })
  }
- // One or two all-day events lead. More would crowd out appointments, so they go below them all. Finished ones go last.
+ // Keep starts within an hour of the next appointment together, without changing Soon.
  const isNext=([row])=>row.classList.contains('next')
  const first=[...active,...upcoming.filter(isNext)].map(([row])=>row)
  const metrics=getComputedStyle(main)
  const width=main.clientWidth-parseFloat(metrics.paddingLeft)-parseFloat(metrics.paddingRight)
- const wide=allowPairs&&width>=Math.max(420,14*parseFloat(metrics.fontSize))
+ const wide=allowPairs&&width>=Math.max(400,14*parseFloat(metrics.fontSize))
  const priority=timeBlocks(first,wide)
- const timed=[...priority,...timeBlocks(upcoming.filter(u=>!isNext(u)).map(([row])=>row),wide)]
+ const cutoff=upcoming.length?upcoming[0][1]+3600000:0
+ const later=upcoming.filter(u=>!isNext(u))
+ const nearby=timeBlocks(later.filter(([,a])=>a<=cutoff).map(([row])=>row),wide)
+ const distant=timeBlocks(later.filter(([,a])=>a>cutoff).map(([row])=>row),wide)
  const finished=timeBlocks(done,wide)
- upcoming.filter(u=>!isNext(u)).forEach(([row])=>row.classList.add('later'))
- const group=allDay.length>2&&groupAllDay(allDay)
+ later.forEach(([row])=>row.classList.add('later'))
+ const group=allDay.length>1&&groupAllDay(allDay)
  let turns=null
- main.append(...(group?[...timed,group]:[...allDay,...timed]),...finished)
+ main.append(...priority,...nearby,...distant,...(group?[group]:allDay),...finished)
  if(!today.length)text(main,'div',empty).id='message'
  if(focusOnly&&first.length)replaceContent(main,...priority)
  const showTomorrow=previewTomorrow&&!active.length&&!upcoming.length&&tomorrow.length>0
@@ -189,7 +192,15 @@ function arrange(now,final,allowPairs=true){
    }
  }
  const pin=priority[0]
- if(group&&group.isConnected&&overflow()){group.remove();turns=takeTurns(allDay)}
+ // Give all-day reminders a slot before distant plans on crowded days.
+ if(allDay.length&&(group||allDay[0]).isConnected&&overflow()){
+   const reminder=group||allDay[0]
+   if(distant.length)distant[0].before(reminder)
+   if(group&&overflow()&&!fits(group)){
+     turns=takeTurns(allDay)
+     group.replaceWith(turns)
+   }
+ }
  let level=3
  if(pin&&overflow()){
    if(!fits(priority[priority.length-1]))main.prepend(...priority)
@@ -412,7 +423,7 @@ function render(now){
  const y=now.getFullYear(),m=now.getMonth(),d=now.getDate(),start=+new Date(y,m,d)
  const rows=eventsOn(y,m,d),next=+new Date(y,m,d+2)<=data.until?eventsOn(y,m,d+1):[]
  const none=!data.rows?'Waiting for calendar':start<data.from||+now>=data.until||+new Date(y,m,d+1)>data.until?'Calendar unavailable':stale?'No saved plans for today':'No plans for today'
- const state=JSON.stringify([key,use24,calendarLabels,rows,next,rows.length?'':none])
+ const state=JSON.stringify([key,use24,hideIdentity,calendarLabels,rows,next,rows.length?'':none])
  if(state===last)return
  today=rows;tomorrow=next;empty=none;last=state;replaceContent(main);main.scrollTop=0
  return true

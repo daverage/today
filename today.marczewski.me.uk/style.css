@@ -30,6 +30,19 @@ body{margin:0;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direc
  .anchored #side header{margin:0 0 auto}
 }
 
+/* Busy days give the list more width sideways and more height upright. */
+.busyDay #time{font-size:calc(var(--time)*.9)}
+.busyDay #period{font-size:calc(var(--time)*.32)}
+@media(orientation:landscape){
+ .busyDay #side{width:40vw}
+ .busyDay #weekday{font-size:min(var(--day),6.25vw)}
+ .busyDay #full{font-size:calc(var(--full)*.9)}
+}
+@media(orientation:portrait){
+ .busyDay header{padding-top:1.4vh;padding-bottom:1.4vh}
+ body.busyDay[data-clock="1"] #side #dial{height:calc(var(--diameter)*.9)}
+}
+
 /* Clock and date */
 header{padding-top:2vh;padding-bottom:2vh;text-align:center}
 #clock{display:flex;align-items:baseline;justify-content:center;white-space:nowrap;-webkit-touch-callout:none}
@@ -123,7 +136,7 @@ main>.current+.current,.current+.details+.current,main>.near+.near,.near+.detail
 .stacked article.past,article.past{flex-direction:row;align-items:baseline;padding:.35em 0;font-size:.78em}
 .stacked .past .when,.past .when{width:6.4em;font-size:1em}
 .past .when,.past section div{color:var(--past);text-decoration:line-through;text-decoration-thickness:.09em}
-/* Three or more all-day events share one row. */
+/* Multiple all-day events share one row. */
 .group section{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,7.5em),1fr));gap:.2em 1em}
 /* If they cannot all fit, they take turns with a gentle fade. The row keeps the height of the tallest. */
 .turns section{display:grid}
@@ -299,6 +312,8 @@ body,[data-theme="0"]{--c1:#00695c;--c2:#25549c;--c3:#803c85;--c4:#934200;--c5:#
 .spaced .when{width:5.6em}
 article section .source{display:inline-block;margin-right:.36em;vertical-align:middle}
 .group .source{display:block}
+.busyDay main>article.later section>div,.busyDay main>article.past section>div{display:inline-block;vertical-align:middle;max-width:100%}
+.busyDay main>article.later,.busyDay main>article.group,.busyDay main>article.turns{padding-top:.32em;padding-bottom:.32em}
 .plansFirst #side>#weatherView{display:none}
 main.dense article.current,main.dense article.next{padding-top:.23em;padding-bottom:.23em;font-size:.94em}
 main.dense article section>div{font-size:1em}
